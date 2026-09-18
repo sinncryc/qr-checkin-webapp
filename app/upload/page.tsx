@@ -143,7 +143,7 @@ export default function UploadPage() {
   return (
     <main className="page page-wide">
       <header className="topbar">
-        <Link href="/" className="icon-btn" aria-label="Kembali ke beranda"><IconArrowLeft size={20} /></Link>
+        <Link href="/admin" className="icon-btn" aria-label="Kembali ke Admin"><IconArrowLeft size={20} /></Link>
         <div className="topbar-text">
           <h1 className="topbar-title">Setup Data Peserta</h1>
           <p className="topbar-sub">Upload hasil ekspor Microsoft List</p>

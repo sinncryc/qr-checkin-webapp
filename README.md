@@ -6,12 +6,14 @@ berlangganan Power Automate Premium, bukan Power Apps).
 ## Fitur
 - **Home** (`/`) — pilih sesi: Scanner (Panitia Check-in) atau Dashboard (Event Leader)
 - **Setup** (`/upload`) — upload hasil ekspor Microsoft List (.xlsx/.csv), mapping kolom
-  (QR value / nama / company / constraint, mis. Track)
+  (QR value / nama / company / constraint, mis. Track). **Hanya lewat login admin** — diakses
+  dari halaman `/admin`, tidak ada link publik di beranda
 - **Scanner** (`/scan`) — scan QR lewat kamera HP, hasil (unique code, nama, company, Track)
   tampil 5-7 detik lalu otomatis siap scan berikutnya
 - **Dashboard** (`/dashboard`) — portrait view: rekomendasi Open Gate (≥70% check-in di semua
   Track), bar chart per Track, placeholder untuk form tambahan (fitur masa depan)
-- **Admin** (`/admin`) — login password, ubah threshold Open Gate, export hasil check-in ke CSV
+- **Admin** (`/admin`) — login password: setup/import data peserta, ubah threshold Open Gate,
+  export hasil check-in ke CSV
 
 ## Setup
 
@@ -27,7 +29,7 @@ connection string dari Vercel (Storage → your DB → `.env.local` tab → copy
 ### 1b. Set password admin (WAJIB untuk export CSV)
 Isi `ADMIN_PASSWORD` di `.env.local` untuk lokal, dan tambahkan variable yang sama di
 Vercel → Settings → Environment Variables untuk production (lalu redeploy). Kalau kosong,
-halaman `/admin` terkunci dan export CSV tidak bisa diakses sama sekali.
+halaman `/admin` terkunci — import data peserta dan export CSV tidak bisa diakses sama sekali.
 
 ### 2. Install & jalankan lokal
 ```bash
@@ -43,7 +45,8 @@ npx vercel --prod
 (atau hubungkan repo Git ke project Vercel Anda untuk auto-deploy)
 
 ## Alur pemakaian di hari-H
-1. Sebelum acara: buka `/upload`, upload file peserta, mapping kolom, klik Import
+1. Sebelum acara: buka `/admin`, login, klik **Buka Setup Peserta**, upload file peserta,
+   mapping kolom, klik Import
 2. Panitia buka `/scan` di HP masing-masing, izinkan akses kamera, mulai scan
 3. Event Leader buka `/dashboard` di HP untuk memantau progres check-in per Track
 

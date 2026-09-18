@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@vercel/postgres';
 import { withJsonErrors } from '@/lib/api';
+import { isAdmin } from '@/lib/auth';
 import { ensureSchema, getEventConfig } from '@/lib/db';
 
 type ImportBody = {
@@ -15,6 +16,9 @@ type ImportBody = {
 };
 
 async function handlePOST(req: NextRequest) {
+  // Import menghapus seluruh data peserta — admin only, sama seperti halaman /upload-nya.
+  if (!isAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
   await ensureSchema();
 
   let body: ImportBody;

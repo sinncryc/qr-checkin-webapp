@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { EVENT } from '@/lib/event';
-import { IconCalendar, IconChart, IconChevronRight, IconLock, IconScan, IconUpload } from './components/Icons';
+import { IconCalendar, IconChart, IconChevronRight, IconLock, IconScan } from './components/Icons';
 
 export default function HomePage() {
   return (
@@ -42,14 +42,9 @@ export default function HomePage() {
 
       <div style={{ flex: 1 }} />
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <Link href="/upload" className="setup-link">
-          <IconUpload size={18} /> Setup: upload data peserta
-        </Link>
-        <Link href="/admin" className="setup-link">
-          <IconLock size={18} /> Admin: threshold & export CSV
-        </Link>
-      </div>
+      <Link href="/admin" className="setup-link">
+        <IconLock size={18} /> Admin
+      </Link>
     </main>
   );
 }

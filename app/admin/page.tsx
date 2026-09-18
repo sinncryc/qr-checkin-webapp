@@ -5,7 +5,7 @@ import { sql } from '@vercel/postgres';
 import { ADMIN_COOKIE, adminToken, isAdmin, verifyPassword } from '@/lib/auth';
 import { ensureSchema, getEventConfig } from '@/lib/db';
 import { EVENT } from '@/lib/event';
-import { IconAlert, IconArrowLeft, IconCheck, IconFile, IconLock } from '../components/Icons';
+import { IconAlert, IconArrowLeft, IconCheck, IconFile, IconLock, IconUpload } from '../components/Icons';
 
 export const dynamic = 'force-dynamic';
 
@@ -74,6 +74,7 @@ export default async function AdminPage({
       ) : (
         <>
           <p className="eyebrow">Konfigurasi event</p>
+          <ImportCard />
           <ThresholdCard saved={searchParams.saved === '1'} />
           <ExportCard />
           <div style={{ flex: 1 }} />
@@ -93,7 +94,7 @@ function LoginCard({ configured, failed }: { configured: boolean; failed: boolea
         <span className="role-icon" aria-hidden="true"><IconLock size={24} /></span>
         <div>
           <p className="card-title">Masuk sebagai admin</p>
-          <p className="card-sub">Untuk ubah threshold Open Gate & export hasil check-in</p>
+          <p className="card-sub">Untuk setup data peserta, threshold Open Gate & export hasil check-in</p>
         </div>
       </div>
 
@@ -126,6 +127,21 @@ function LoginCard({ configured, failed }: { configured: boolean; failed: boolea
           <button type="submit" className="btn btn-primary">Masuk</button>
         </form>
       )}
+    </section>
+  );
+}
+
+function ImportCard() {
+  return (
+    <section className="card">
+      <p className="card-title">Setup data peserta</p>
+      <p className="card-sub" style={{ marginBottom: 16 }}>
+        Upload hasil ekspor Microsoft List (.xlsx/.csv), cocokkan kolom, lalu import. Import
+        mengganti seluruh data peserta dan mereset status check-in yang sudah ada.
+      </p>
+      <Link href="/upload" className="btn btn-primary">
+        <IconUpload size={20} /> Buka Setup Peserta
+      </Link>
     </section>
   );
 }
