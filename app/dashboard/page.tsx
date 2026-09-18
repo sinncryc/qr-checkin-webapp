@@ -63,8 +63,8 @@ export default function DashboardPage() {
       <header className="topbar">
         <Link href="/" className="icon-btn" aria-label="Kembali ke beranda"><IconArrowLeft size={20} /></Link>
         <div className="topbar-text">
-          <h1 className="topbar-title">Dashboard Event Leader</h1>
-          <p className="topbar-sub">{EVENT.name}</p>
+          <h1 className="topbar-title">Dashboard</h1>
+          <p className="topbar-sub">Event Leader · {EVENT.name}</p>
         </div>
         {offline ? (
           <span className="pill pill-danger"><span className="dot" /> Offline</span>
@@ -101,7 +101,7 @@ export default function DashboardPage() {
             </div>
           </section>
 
-          <section className="card card-glass" aria-labelledby="track-heading">
+          <section className="card" aria-labelledby="track-heading">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
               <h2 id="track-heading" className="card-title">Check-in per {stats.constraintLabel}</h2>
               <span className="card-sub">Target ≥{stats.thresholdPct}%</span>
@@ -110,7 +110,7 @@ export default function DashboardPage() {
             <div className="legend" aria-hidden="true">
               <span><i className="swatch" style={{ background: 'var(--kv-sky)' }} /> Di bawah target</span>
               <span><i className="swatch" style={{ background: 'var(--bar-done)' }} /> Target tercapai</span>
-              <span><i className="swatch" style={{ background: '#fff', width: 3 }} /> Batas {stats.thresholdPct}%</span>
+              <span><i className="swatch" style={{ background: 'var(--text)', opacity: 0.5, width: 3 }} /> Batas {stats.thresholdPct}%</span>
             </div>
           </section>
 

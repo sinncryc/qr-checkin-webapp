@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Participant } from '@/lib/db';
+import { EVENT } from '@/lib/event';
 import {
   IconAlert, IconArrowLeft, IconCameraOff, IconCheck, IconKeyboard, IconWifiOff, IconX,
 } from '../components/Icons';
@@ -17,7 +18,7 @@ type ScanResult =
 
 type CameraState = 'starting' | 'live' | 'denied';
 
-const RESULT_DISPLAY_MS = 6000; // inside the 5–7s window from the PRD
+const RESULT_DISPLAY_MS = 5000; // auto-dismiss; tapping the sheet skips the wait
 const DEVICE_KEY = 'kmfest-device-name';
 
 function getDeviceName(): string {
@@ -143,9 +144,12 @@ export default function ScanPage() {
         <Link href="/" className="icon-btn" aria-label="Kembali ke beranda">
           <IconArrowLeft size={20} />
         </Link>
+        <img className="scanner-brand" src="/brand/web/astra-logo-white.png" alt="" aria-hidden="true" />
         <div className="topbar-text">
-          <p className="topbar-title">Scanner</p>
-          <p style={{ fontSize: 12, opacity: 0.7 }}>Perangkat: {device || '…'}</p>
+          <h1 className="topbar-title">{EVENT.short}<span className="sr-only"> — Scanner</span></h1>
+          <p style={{ fontSize: 12, opacity: 0.7, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <span className="sr-only">Perangkat: </span>{device || '…'}
+          </p>
         </div>
         <span className="stat-chip" aria-live="polite">
           <IconCheck size={14} /> <span className="tnum">{sessionCount}</span> sesi ini
@@ -285,7 +289,7 @@ function ResultSheet({ result, onDismiss }: { result: ScanResult; onDismiss: () 
         <div className="countdown" aria-hidden="true">
           <div style={{ animationDuration: `${RESULT_DISPLAY_MS}ms` }} />
         </div>
-        <p className="result-tap">Ketuk layar untuk scan berikutnya</p>
+        <p className="result-tap">Ketuk panel ini, atau tunggu 5 detik</p>
       </div>
     </div>
   );
