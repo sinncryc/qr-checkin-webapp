@@ -1,0 +1,47 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { sql } from '@vercel/postgres';
+import { withJsonErrors } from '@/lib/api';
+import { ensureSchema, Participant } from '@/lib/db';
+
+async function handlePOST(req: NextRequest) {
+  await ensureSchema();
+
+  let body: { qr_value?: string; device?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ status: 'error', message: 'Invalid JSON body' }, { status: 400 });
+  }
+
+  // Codes are generated as uppercase (KMF-XXXXXXXX); normalise so typed input matches too.
+  const qrValue = (body.qr_value || '').trim().toUpperCase();
+  const device = (body.device || '').trim().slice(0, 64) || null;
+  if (!qrValue) {
+    return NextResponse.json({ status: 'error', message: 'qr_value is required' }, { status: 400 });
+  }
+
+  // Atomic, race-safe check-in: only one concurrent request can ever win this update.
+  const updateResult = await sql<Participant>`
+    UPDATE participants
+    SET checked_in_at = now(), checked_in_device = ${device}
+    WHERE qr_value = ${qrValue} AND checked_in_at IS NULL
+    RETURNING *;
+  `;
+
+  if (updateResult.rows.length > 0) {
+    return NextResponse.json({ status: 'success', participant: updateResult.rows[0] });
+  }
+
+  // 0 rows updated - distinguish "already checked in" from "not found".
+  const existing = await sql<Participant>`
+    SELECT * FROM participants WHERE qr_value = ${qrValue} LIMIT 1;
+  `;
+
+  if (existing.rows.length > 0) {
+    return NextResponse.json({ status: 'duplicate', participant: existing.rows[0] });
+  }
+
+  return NextResponse.json({ status: 'not_found' });
+}
+
+export const POST = withJsonErrors(handlePOST);
