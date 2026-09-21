@@ -74,11 +74,13 @@ async function handlePOST(req: NextRequest) {
 
   // Old participants absent from this file are KEPT; the admin decides on the Setup page
   // whether to delete them (POST /api/admin/prune).
-  const { rows: missing } = await sql<{ qr_value: string; name: string | null; constraint_value: string | null; checked_in_at: string | null }>`
-    SELECT qr_value, name, constraint_value, checked_in_at FROM participants
-    WHERE qr_value <> ALL(${codes}::text[])
-    ORDER BY constraint_value, name;
-  `;
+  // sql.query, not the sql`` tag: the tag's types reject array params.
+  const { rows: missing } = await sql.query(
+    `SELECT qr_value, name, constraint_value, checked_in_at FROM participants
+     WHERE qr_value <> ALL($1::text[])
+     ORDER BY constraint_value, name;`,
+    [codes],
+  );
 
   // Carry the admin-set Open Gate threshold across re-imports instead of resetting it to 70.
   const previous = await getEventConfig();

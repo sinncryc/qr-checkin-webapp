@@ -17,7 +17,8 @@ async function handlePOST(req: NextRequest) {
     return NextResponse.json({ error: 'codes harus array kode yang tidak kosong' }, { status: 400 });
   }
 
-  const { rowCount } = await sql`DELETE FROM participants WHERE qr_value = ANY(${codes as string[]}::text[]);`;
+  // sql.query, not the sql`` tag: the tag's types reject array params.
+  const { rowCount } = await sql.query('DELETE FROM participants WHERE qr_value = ANY($1::text[]);', [codes]);
   return NextResponse.json({ deleted: rowCount ?? 0 });
 }
 
