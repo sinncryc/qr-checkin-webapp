@@ -1,4 +1,5 @@
 import { sql } from '@vercel/postgres';
+import { unstable_noStore as noStore } from 'next/cache';
 
 let initialized = false;
 
@@ -7,6 +8,10 @@ let initialized = false;
  * Safe to call on every request - CREATE TABLE IF NOT EXISTS is a no-op after the first run.
  */
 export async function ensureSchema() {
+  // @vercel/postgres queries go through fetch(); in GET handlers Next.js 14 stores those in the
+  // Data Cache, so /api/stats kept returning a frozen snapshot while check-ins (POST) were fresh.
+  // Every DB entry point calls this first, so opting out here covers all of them.
+  noStore();
   if (initialized) return;
 
   await sql`
