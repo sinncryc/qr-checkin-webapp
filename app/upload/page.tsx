@@ -6,6 +6,7 @@ import * as XLSX from 'xlsx';
 import { IconArrowLeft, IconCheck, IconFile, IconUpload, IconX } from '../components/Icons';
 
 type Row = Record<string, any>;
+type Missing = { qr_value: string; name: string | null; constraint_value: string | null; checked_in_at: string | null };
 type MappingKey = 'qrColumn' | 'nameColumn' | 'companyColumn' | 'constraintColumn';
 
 // Header names from the KM FEST Microsoft List, used to pre-fill the mapping.
@@ -37,6 +38,8 @@ export default function UploadPage() {
   const [drag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'success' | 'danger' | 'info'; text: string } | null>(null);
+  const [missing, setMissing] = useState<Missing[]>([]);
+  const [pruneSel, setPruneSel] = useState<Set<string>>(new Set());
 
   function loadFile(file: File) {
     setMessage(null);
@@ -106,6 +109,8 @@ export default function UploadPage() {
   async function handleImport() {
     if (!mapping.qrColumn || selectedRows.length === 0) return;
     setBusy(true);
+    setMissing([]);
+    setPruneSel(new Set());
     setMessage({ kind: 'info', text: 'Mengimpor data…' });
     try {
       const res = await fetch('/api/import', {
@@ -119,10 +124,42 @@ export default function UploadPage() {
       if (!res.ok) throw new Error(data.error || `Import gagal (HTTP ${res.status}). Cek terminal "npm run dev" untuk detailnya.`);
       setMessage({
         kind: 'success',
-        text: `Berhasil impor ${data.imported} peserta${data.skipped ? ` (${data.skipped} dilewati karena kode kosong/duplikat)` : ''}.`,
+        text: `Berhasil: ${data.added} peserta baru, ${data.existing} sudah ada (status check-in dipertahankan)${data.skipped ? `, ${data.skipped} dilewati karena kode kosong` : ''}.`,
       });
+      setMissing(data.missing ?? []);
     } catch (err: any) {
       setMessage({ kind: 'danger', text: err.message || 'Terjadi kesalahan saat import.' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function togglePrune(code: string) {
+    setPruneSel((prev) => {
+      const next = new Set(prev);
+      if (next.has(code)) next.delete(code);
+      else next.add(code);
+      return next;
+    });
+  }
+
+  async function handlePrune() {
+    const codes = Array.from(pruneSel);
+    if (!codes.length || !window.confirm(`Hapus ${codes.length} peserta beserta status check-in-nya?`)) return;
+    setBusy(true);
+    try {
+      const res = await fetch('/api/admin/prune', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ codes }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Hapus gagal (HTTP ${res.status}).`);
+      setMissing((m) => m.filter((p) => !pruneSel.has(p.qr_value)));
+      setPruneSel(new Set());
+      setMessage({ kind: 'success', text: `${data.deleted} peserta dihapus.` });
+    } catch (err: any) {
+      setMessage({ kind: 'danger', text: err.message || 'Gagal menghapus peserta.' });
     } finally {
       setBusy(false);
     }
@@ -253,9 +290,11 @@ export default function UploadPage() {
             {trackSummary.length > 0 && ` · ${trackSummary.map(([k, n]) => `${k}: ${n}`).join(' · ')}`}
           </p>
 
-          <div className="alert alert-danger" style={{ marginTop: 14 }}>
-            <IconX size={18} />
-            <span>Import akan <b>mengganti seluruh data peserta</b> dan mereset status check-in yang sudah ada.</span>
+          <div className="alert alert-info" style={{ marginTop: 14 }}>
+            <span>
+              Kode yang sudah ada tidak akan dobel dan <b>status check-in-nya tetap</b>. Peserta lama yang
+              tidak ada di file ini akan ditampilkan setelah import — kamu pilih dipertahankan atau dihapus.
+            </span>
           </div>
 
           <button
@@ -293,6 +332,44 @@ export default function UploadPage() {
           <span>{message.text}</span>
         </div>
       )}
+      {missing.length > 0 && (
+        <section className="card">
+          <h2 className="card-title">{missing.length} peserta lama tidak ada di file ini</h2>
+          <p className="card-sub" style={{ margin: '4px 0 14px' }}>
+            Saat ini <b>tetap dipertahankan</b> beserta status check-in-nya. Centang yang ingin dihapus.
+          </p>
+          <div className="check-list" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={pruneSel.size === missing.length}
+                onChange={(e) => setPruneSel(new Set(e.target.checked ? missing.map((p) => p.qr_value) : []))}
+              />
+              <b>Pilih semua</b>
+            </label>
+            {missing.map((p) => (
+              <label key={p.qr_value} className="check">
+                <input type="checkbox" checked={pruneSel.has(p.qr_value)} onChange={() => togglePrune(p.qr_value)} />
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  {p.name || p.qr_value}
+                  <span className="card-sub tnum">
+                    {' '}· {p.constraint_value || '—'} · {p.qr_value}{p.checked_in_at ? ' · sudah check-in' : ''}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <button
+            className="btn btn-danger"
+            style={{ marginTop: 14 }}
+            disabled={busy || pruneSel.size === 0}
+            onClick={handlePrune}
+          >
+            {pruneSel.size ? `Hapus ${pruneSel.size} peserta` : 'Pilih peserta yang ingin dihapus'}
+          </button>
+        </section>
+      )}
+
       {message?.kind === 'success' && (
         <Link href="/dashboard" className="btn btn-ghost">Buka Dashboard</Link>
       )}

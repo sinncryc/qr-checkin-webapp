@@ -159,6 +159,8 @@ h1, h2, h3, p { margin: 0; }
 .btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, var(--kv-glow), var(--kv-blue-bright)); }
 .btn-ghost { background: var(--glass); color: var(--on-blue); border-color: var(--glass-border); }
 .btn-ghost:hover { background: var(--glass-strong); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { background: #991b1b; }
 
 /* ── Forms ──────────────────────────────────────────────── */
 .field { display: flex; flex-direction: column; gap: 6px; }

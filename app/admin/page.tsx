@@ -44,10 +44,20 @@ async function saveThreshold(formData: FormData) {
   redirect('/admin?saved=1');
 }
 
+async function resetParticipants(formData: FormData) {
+  'use server';
+  if (!isAdmin()) redirect('/admin');
+  // Typed confirmation instead of a JS confirm(): works without client JS, hard to hit by accident.
+  if (String(formData.get('confirm') ?? '').trim().toUpperCase() !== 'HAPUS') redirect('/admin?reset=bad');
+  await ensureSchema();
+  await sql`TRUNCATE TABLE participants;`;
+  redirect('/admin?reset=1');
+}
+
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: { e?: string; saved?: string };
+  searchParams: { e?: string; saved?: string; reset?: string };
 }) {
   const authed = isAdmin();
   const configured = Boolean(process.env.ADMIN_PASSWORD);
@@ -77,6 +87,7 @@ export default async function AdminPage({
           <ImportCard />
           <ThresholdCard saved={searchParams.saved === '1'} />
           <ExportCard />
+          <ResetCard state={searchParams.reset} />
           <div style={{ flex: 1 }} />
           <form action={logout}>
             <button type="submit" className="btn btn-ghost">Keluar</button>
@@ -142,6 +153,37 @@ function ImportCard() {
       <Link href="/upload" className="btn btn-primary">
         <IconUpload size={20} /> Buka Setup Peserta
       </Link>
+    </section>
+  );
+}
+
+function ResetCard({ state }: { state?: string }) {
+  return (
+    <section className="card">
+      <p className="card-title">Kosongkan data peserta</p>
+      <p className="card-sub" style={{ marginBottom: 16 }}>
+        Menghapus <b>semua</b> peserta dan status check-in. Threshold & label Track tetap. Download CSV
+        dulu sebagai cadangan.
+      </p>
+      {state === '1' && (
+        <div className="alert alert-success" role="status" style={{ marginBottom: 12 }}>
+          <IconCheck size={18} /> <span>Semua data peserta sudah dikosongkan.</span>
+        </div>
+      )}
+      {state === 'bad' && (
+        <div className="alert alert-danger" role="alert" style={{ marginBottom: 12 }}>
+          <IconAlert size={18} /> <span>Ketik HAPUS untuk konfirmasi.</span>
+        </div>
+      )}
+      <form action={resetParticipants} className="field">
+        <label className="field-label" htmlFor="confirm">Ketik HAPUS untuk konfirmasi</label>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <input id="confirm" name="confirm" className="input" autoComplete="off" required style={{ flex: 1 }} />
+          <button type="submit" className="btn btn-danger" style={{ width: 'auto', minHeight: 48 }}>
+            Kosongkan
+          </button>
+        </div>
+      </form>
     </section>
   );
 }

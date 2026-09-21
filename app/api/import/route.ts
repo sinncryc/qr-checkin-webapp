@@ -16,7 +16,7 @@ type ImportBody = {
 };
 
 async function handlePOST(req: NextRequest) {
-  // Import menghapus seluruh data peserta — admin only, sama seperti halaman /upload-nya.
+  // Admin only, sama seperti halaman /upload-nya.
   if (!isAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   await ensureSchema();
@@ -36,11 +36,10 @@ async function handlePOST(req: NextRequest) {
     );
   }
 
-  // MVP: one event dataset at a time. Wipe and reload on every import.
-  await sql`TRUNCATE TABLE participants;`;
-
-  let imported = 0;
+  let added = 0;
+  let existing = 0;
   let skipped = 0;
+  const codes: string[] = []; // qr_value list from this import
 
   for (const row of rows) {
     const qrValue = row[mapping.qrColumn];
@@ -48,25 +47,38 @@ async function handlePOST(req: NextRequest) {
       skipped++;
       continue;
     }
+    const code = String(qrValue).trim().toUpperCase();
     const name = mapping.nameColumn ? row[mapping.nameColumn] ?? null : null;
     const company = mapping.companyColumn ? row[mapping.companyColumn] ?? null : null;
     const constraintValue = mapping.constraintColumn ? row[mapping.constraintColumn] ?? null : null;
 
     try {
-      await sql`
+      // ON CONFLICT never touches checked_in_at/checked_in_device, so re-importing
+      // (e.g. corrected data) keeps existing check-ins for codes that still exist.
+      const { rows: r } = await sql<{ inserted: boolean }>`
         INSERT INTO participants (qr_value, name, company, constraint_value, raw_data)
-        VALUES (${String(qrValue).trim().toUpperCase()}, ${name}, ${company}, ${constraintValue}, ${JSON.stringify(row)})
+        VALUES (${code}, ${name}, ${company}, ${constraintValue}, ${JSON.stringify(row)})
         ON CONFLICT (qr_value) DO UPDATE SET
           name = EXCLUDED.name,
           company = EXCLUDED.company,
           constraint_value = EXCLUDED.constraint_value,
-          raw_data = EXCLUDED.raw_data;
+          raw_data = EXCLUDED.raw_data
+        RETURNING (xmax = 0) AS inserted;
       `;
-      imported++;
+      codes.push(code);
+      if (r[0]?.inserted) added++; else existing++;
     } catch (err) {
       skipped++;
     }
   }
+
+  // Old participants absent from this file are KEPT; the admin decides on the Setup page
+  // whether to delete them (POST /api/admin/prune).
+  const { rows: missing } = await sql<{ qr_value: string; name: string | null; constraint_value: string | null; checked_in_at: string | null }>`
+    SELECT qr_value, name, constraint_value, checked_in_at FROM participants
+    WHERE qr_value <> ALL(${codes}::text[])
+    ORDER BY constraint_value, name;
+  `;
 
   // Carry the admin-set Open Gate threshold across re-imports instead of resetting it to 70.
   const previous = await getEventConfig();
@@ -86,7 +98,7 @@ async function handlePOST(req: NextRequest) {
     );
   `;
 
-  return NextResponse.json({ imported, skipped, total: rows.length });
+  return NextResponse.json({ imported: added + existing, added, existing, skipped, total: rows.length, missing });
 }
 
 export const POST = withJsonErrors(handlePOST);
