@@ -83,12 +83,6 @@ export const IconUsers = (p: IconProps) => (
 export const IconFile = (p: IconProps) => (
   <Svg {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></Svg>
 );
-export const IconQr = (p: IconProps) => (
-  <Svg {...p}>
-    <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" />
-    <rect x="3" y="14" width="7" height="7" rx="1" /><path d="M14 14h3v3h-3z" /><path d="M20 14v.01" /><path d="M14 20h.01" /><path d="M17 20h4v-3" />
-  </Svg>
-);
 export const IconKeyboard = (p: IconProps) => (
   <Svg {...p}>
     <rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" />

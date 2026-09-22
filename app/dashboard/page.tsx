@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { EVENT } from '@/lib/event';
-import { IconArrowLeft, IconDoorOpen, IconLock, IconQr } from '../components/Icons';
+import { IconArrowLeft, IconDoorOpen, IconLock } from '../components/Icons';
 
 type Track = { label: string; checkedIn: number; total: number; pct: number };
 type Stats = {
@@ -112,12 +112,6 @@ export default function DashboardPage() {
               <span><i className="swatch" style={{ background: 'var(--bar-done)' }} /> Target tercapai</span>
               <span><i className="swatch" style={{ background: 'var(--text)', opacity: 0.5, width: 3 }} /> Batas {stats.thresholdPct}%</span>
             </div>
-          </section>
-
-          <section className="placeholder" aria-label="Form tambahan (segera hadir)">
-            <div className="placeholder-qr"><IconQr size={48} strokeWidth={1.5} /></div>
-            <p style={{ fontWeight: 700, color: 'var(--text-muted)' }}>Form Tambahan</p>
-            <p style={{ fontSize: 13 }}>QR form akan tampil di sini · segera hadir</p>
           </section>
 
           <p className="card-sub tnum" style={{ textAlign: 'center', color: 'var(--on-blue-muted)' }}>

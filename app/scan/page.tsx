@@ -102,13 +102,25 @@ export default function ScanPage() {
 
     (async () => {
       try {
-        const { Html5Qrcode } = await import('html5-qrcode');
+        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode');
         if (cancelled) return;
-        const scanner = new Html5Qrcode('reader', { verbose: false } as any);
+        const scanner = new Html5Qrcode('reader', {
+          verbose: false,
+          // QR only: skips trying ~15 other barcode formats on every frame.
+          formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+          // Native BarcodeDetector (Chrome Android) when available: faster and far better with
+          // low-contrast codes (e.g. a dim phone screen). Falls back to the JS decoder (iOS Safari).
+          useBarCodeDetectorIfSupported: true,
+          experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+        } as any);
         scannerRef.current = scanner;
         await scanner.start(
           { facingMode: 'environment' },
-          { fps: 10 },
+          {
+            fps: 10,
+            // Default stream is often 640x480; more pixels per QR module helps with dim/blurry codes.
+            videoConstraints: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+          },
           (text: string) => submit(text),
           () => { /* per-frame misses are normal while aiming */ },
         );
