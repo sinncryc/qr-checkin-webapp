@@ -18,7 +18,6 @@ type ScanResult =
 
 type CameraState = 'starting' | 'live' | 'denied';
 
-const RESULT_DISPLAY_MS = 5000; // auto-dismiss; tapping the sheet skips the wait
 const DEVICE_KEY = 'kmfest-device-name';
 
 function getDeviceName(): string {
@@ -55,7 +54,6 @@ export default function ScanPage() {
   const scannerRef = useRef<any>(null);
   const busyRef = useRef(false);
   const deviceRef = useRef('');
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const name = getDeviceName();
@@ -64,7 +62,6 @@ export default function ScanPage() {
   }, []);
 
   const resume = useCallback(() => {
-    if (timerRef.current) clearTimeout(timerRef.current);
     setResult({ kind: 'idle' });
     busyRef.current = false;
     try { scannerRef.current?.resume(); } catch { /* scanner not paused */ }
@@ -96,9 +93,8 @@ export default function ScanPage() {
     setResult(next);
     if (next.kind === 'success') { setSessionCount((n) => n + 1); vibrate(80); }
     else vibrate([60, 60, 60]);
-
-    timerRef.current = setTimeout(resume, RESULT_DISPLAY_MS);
-  }, [resume]);
+    // No auto-dismiss: the result stays until the operator taps it (resume).
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -127,7 +123,6 @@ export default function ScanPage() {
       const s = scannerRef.current;
       scannerRef.current = null;
       if (s) s.stop().then(() => s.clear()).catch(() => {});
-      if (timerRef.current) clearTimeout(timerRef.current);
     };
   }, [retryKey, submit]);
 
@@ -286,10 +281,7 @@ function ResultSheet({ result, onDismiss }: { result: ScanResult; onDismiss: () 
       )}
 
       <div className="result-foot">
-        <div className="countdown" aria-hidden="true">
-          <div style={{ animationDuration: `${RESULT_DISPLAY_MS}ms` }} />
-        </div>
-        <p className="result-tap">Ketuk panel ini, atau tunggu 5 detik</p>
+        <p className="result-tap">Ketuk panel ini untuk scan berikutnya</p>
       </div>
     </div>
   );
