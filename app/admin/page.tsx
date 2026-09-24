@@ -5,7 +5,8 @@ import { sql } from '@vercel/postgres';
 import { ADMIN_COOKIE, adminToken, isAdmin, verifyPassword } from '@/lib/auth';
 import { ensureSchema, getEventConfig } from '@/lib/db';
 import { EVENT } from '@/lib/event';
-import { IconAlert, IconArrowLeft, IconCheck, IconFile, IconLock, IconUpload } from '../components/Icons';
+import { ensureVoucherSchema } from '@/lib/voucher';
+import { IconAlert, IconArrowLeft, IconCheck, IconFile, IconLock, IconTicket, IconUpload } from '../components/Icons';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,8 +50,8 @@ async function resetParticipants(formData: FormData) {
   if (!isAdmin()) redirect('/admin');
   // Typed confirmation instead of a JS confirm(): works without client JS, hard to hit by accident.
   if (String(formData.get('confirm') ?? '').trim().toUpperCase() !== 'HAPUS') redirect('/admin?reset=bad');
-  await ensureSchema();
-  await sql`TRUNCATE TABLE participants;`;
+  await ensureVoucherSchema();
+  await sql`TRUNCATE TABLE participants, voucher_claims;`;
   redirect('/admin?reset=1');
 }
 
@@ -87,6 +88,7 @@ export default async function AdminPage({
           <ImportCard />
           <ThresholdCard saved={searchParams.saved === '1'} />
           <ExportCard />
+          <VoucherCard />
           <ResetCard state={searchParams.reset} />
           <div style={{ flex: 1 }} />
           <form action={logout}>
@@ -162,7 +164,7 @@ function ResetCard({ state }: { state?: string }) {
     <section className="card">
       <p className="card-title">Kosongkan data peserta</p>
       <p className="card-sub" style={{ marginBottom: 16 }}>
-        Menghapus <b>semua</b> peserta dan status check-in. Threshold & label Track tetap. Download CSV
+        Menghapus <b>semua</b> peserta, status check-in, dan klaim voucher. Threshold & label Track tetap. Download CSV
         dulu sebagai cadangan.
       </p>
       {state === '1' && (
@@ -263,6 +265,37 @@ async function ExportCard() {
           <IconFile size={20} /> Download CSV
         </a>
       )}
+    </section>
+  );
+}
+
+async function VoucherCard() {
+  await ensureVoucherSchema();
+  const { rows } = await sql<{ total: string; claimed: string }>`
+    SELECT (SELECT count(*) FROM participants) AS total, (SELECT count(*) FROM voucher_claims) AS claimed;
+  `;
+  const total = Number(rows[0]?.total ?? 0);
+  const claimed = Number(rows[0]?.claimed ?? 0);
+
+  return (
+    <section className="card">
+      <p className="card-title">Klaim e-voucher</p>
+      <p className="card-sub" style={{ marginBottom: 16 }}>
+        Rekap Excel (klaim, belum klaim, ringkasan per Track) dan tanda terima PDF bertanda tangan,
+        satu halaman A4 per peserta.
+      </p>
+      <p style={{ fontSize: 14, marginBottom: 16 }}>
+        <strong className="tnum">{claimed}</strong> dari <strong className="tnum">{total}</strong> peserta
+        sudah klaim.
+      </p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <a href="/api/admin/voucher" className="btn btn-primary" download>
+          <IconFile size={20} /> Download Rekap Excel
+        </a>
+        <Link href="/admin/receipts" className="btn btn-ghost" style={{ color: 'var(--text)', borderColor: 'var(--border)', background: 'var(--surface-muted)' }}>
+          <IconTicket size={20} /> Buka Tanda Terima (PDF)
+        </Link>
+      </div>
     </section>
   );
 }

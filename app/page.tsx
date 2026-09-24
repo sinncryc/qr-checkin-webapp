@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { EVENT } from '@/lib/event';
-import { IconCalendar, IconChart, IconChevronRight, IconLock, IconScan } from './components/Icons';
+import { IconCalendar, IconChart, IconChevronRight, IconLock, IconScan, IconTicket } from './components/Icons';
 
 export default function HomePage() {
   return (
@@ -34,6 +34,17 @@ export default function HomePage() {
             <span className="role-title" style={{ display: 'block' }}>Dashboard</span>
             <span className="role-desc" style={{ display: 'block' }}>
               Event Leader — pantau progres & rekomendasi Open Gate
+            </span>
+          </span>
+          <IconChevronRight className="role-chevron" />
+        </Link>
+
+        <Link href="/voucher" className="role-card">
+          <span className="role-icon"><IconTicket size={28} /></span>
+          <span className="role-body">
+            <span className="role-title" style={{ display: 'block' }}>Klaim E-Voucher</span>
+            <span className="role-desc" style={{ display: 'block' }}>
+              Panitia penutupan (tablet) — scan QR, isi kode voucher, tanda tangan peserta
             </span>
           </span>
           <IconChevronRight className="role-chevron" />

@@ -14,6 +14,13 @@ berlangganan Power Automate Premium, bukan Power Apps).
   Track), bar chart per Track, placeholder untuk form tambahan (fitur masa depan)
 - **Admin** (`/admin`) — login password: setup/import data peserta, ubah threshold Open Gate,
   export hasil check-in ke CSV
+- **Klaim E-Voucher** (`/voucher`, untuk tablet landscape) — scan QR → cek data (nama, perusahaan,
+  jabatan, posisi, track) → ketik kode voucher 2x → peserta tanda tangan di layar → simpan.
+  Satu peserta satu klaim dan satu kode hanya bisa dipakai sekali (dijaga database). Nama panitia
+  diisi sekali per tablet. Export di `/admin`: **Rekap Excel** (sheet Rekap Klaim, Belum Klaim,
+  Ringkasan per Track) dan **Tanda Terima** (`/admin/receipts`, satu halaman A4 per peserta →
+  tombol Simpan PDF). Jabatan, posisi, email, dan WhatsApp dibaca otomatis dari kolom file import
+  (mis. `JobLevel`, `Function/Department`, `Email`, `WhatsApp`).
 
 ## Setup
 
