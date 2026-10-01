@@ -290,7 +290,7 @@ h1, h2, h3, p { margin: 0; }
 .scanner-bar .icon-btn { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.12); color: #fff; }
 .scanner-brand { height: 18px; width: auto; flex-shrink: 0; }
 .scanner-stage { position: relative; flex: 1; overflow: hidden; }
-.scanner-stage #reader { position: absolute; inset: 0; }
+.scanner-stage #reader { position: absolute !important; inset: 0; }
 .scanner-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 80% at 50% 110%, rgba(16, 165, 240, 0.25), transparent 60%); z-index: 1; }
 .scanner-stage #reader video { width: 100% !important; height: 100% !important; object-fit: cover; }
 .scanner-stage #reader img, .scanner-stage #reader__dashboard, .scanner-stage #qr-shaded-region { display: none !important; }
@@ -516,7 +516,7 @@ h1, h2, h3, p { margin: 0; }
 .v-body { flex: 1; display: flex; gap: 28px; padding: 8px 28px 28px; min-height: 0; }
 .v-body[hidden] { display: none; }
 .v-cam { position: relative; flex: 0 0 auto; width: min(56vw, calc(100dvh - 140px)); aspect-ratio: 1; border-radius: 32px; overflow: hidden; }
-.v-cam #reader { position: absolute; inset: 22px; border-radius: 22px; overflow: hidden; background: rgba(1, 14, 38, 0.72); }
+.v-cam #reader { position: absolute !important; inset: 22px; border-radius: 22px; overflow: hidden; background: rgba(1, 14, 38, 0.72); }
 .v-cam #reader video { width: 100% !important; height: 100% !important; object-fit: cover; }
 .v-cam #reader img, .v-cam #reader__dashboard, .v-cam #qr-shaded-region { display: none !important; }
 .v-viewfinder { top: 50%; width: 62%; box-shadow: none; }
