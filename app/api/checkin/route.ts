@@ -25,7 +25,7 @@ async function handlePOST(req: NextRequest) {
     UPDATE participants
     SET checked_in_at = now(), checked_in_device = ${device}
     WHERE qr_value = ${qrValue} AND checked_in_at IS NULL
-    RETURNING *;
+    RETURNING qr_value, name, company, constraint_value, checked_in_at, checked_in_device;
   `;
 
   if (updateResult.rows.length > 0) {
@@ -34,7 +34,7 @@ async function handlePOST(req: NextRequest) {
 
   // 0 rows updated - distinguish "already checked in" from "not found".
   const existing = await sql<Participant>`
-    SELECT * FROM participants WHERE qr_value = ${qrValue} LIMIT 1;
+    SELECT qr_value, name, company, constraint_value, checked_in_at, checked_in_device FROM participants WHERE qr_value = ${qrValue} LIMIT 1;
   `;
 
   if (existing.rows.length > 0) {

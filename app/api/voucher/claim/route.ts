@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Check-out, same contract as /api/checkin: body { qr_value, device },
- * status success | duplicate | not_found. `checkout` carries the recorded time and device.
+ * status success | duplicate | not_checked_in | not_found. `checkout` carries the recorded time and officer.
+ * Only participants who checked in at the entrance can check out.
  */
 async function handlePOST(req: NextRequest) {
   await ensureVoucherSchema();
@@ -23,19 +24,24 @@ async function handlePOST(req: NextRequest) {
   const device = (body.device || '').trim().slice(0, 64) || null;
   if (!qrValue) return NextResponse.json({ status: 'error', message: 'qr_value is required' }, { status: 400 });
 
-  const { rows } = await sql<Participant>`SELECT * FROM participants WHERE qr_value = ${qrValue} LIMIT 1;`;
-  const participant = rows[0];
-  if (!participant) return NextResponse.json({ status: 'not_found' });
+  // Only the fields the scanner shows; email/WhatsApp in raw_data stay server-side.
+  const { rows } = await sql<Participant>`
+    SELECT id, qr_value, name, company, constraint_value, checked_in_at
+    FROM participants WHERE qr_value = ${qrValue} LIMIT 1;
+  `;
+  if (!rows[0]) return NextResponse.json({ status: 'not_found' });
+  const { id, ...participant } = rows[0];
+  if (!participant.checked_in_at) return NextResponse.json({ status: 'not_checked_in', participant });
 
   // UNIQUE(participant_id) makes this atomic: of two devices scanning at once, one inserts.
   type Row = { id: number; staff_name: string | null; claimed_at: string };
   const { rows: inserted } = await sql<Row>`
-    INSERT INTO voucher_claims (participant_id, staff_name) VALUES (${participant.id}, ${device})
+    INSERT INTO voucher_claims (participant_id, staff_name) VALUES (${id}, ${device})
     ON CONFLICT (participant_id) DO NOTHING
     RETURNING id, staff_name, claimed_at;
   `;
   const c = inserted[0] ?? (await sql<Row>`
-    SELECT id, staff_name, claimed_at FROM voucher_claims WHERE participant_id = ${participant.id};
+    SELECT id, staff_name, claimed_at FROM voucher_claims WHERE participant_id = ${id};
   `).rows[0];
 
   return NextResponse.json({

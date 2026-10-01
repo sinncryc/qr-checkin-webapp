@@ -14,6 +14,7 @@ type ScanResult =
   | { kind: 'loading' }
   | { kind: 'success'; participant: Participant }
   | { kind: 'duplicate'; participant: Participant; first: { at: string | null; by: string | null } }
+  | { kind: 'not_checked_in'; participant: Participant }
   | { kind: 'not_found'; code: string }
   | { kind: 'error' };
 
@@ -132,6 +133,7 @@ export default function Scanner({ mode }: { mode: Mode }) {
       const data = await res.json();
       if (!res.ok || data.status === 'error') next = { kind: 'error' };
       else if (data.status === 'success') next = { kind: 'success', participant: data.participant };
+      else if (data.status === 'not_checked_in') next = { kind: 'not_checked_in', participant: data.participant };
       else if (data.status === 'duplicate') {
         const p = data.participant;
         next = { kind: 'duplicate', participant: p, first: data.checkout ?? { at: p.checked_in_at, by: p.checked_in_device } };
@@ -301,11 +303,12 @@ function ResultSheet({ result, mode, onDismiss }: { result: ScanResult; mode: Mo
   const config = {
     success: { cls: 'result-success', icon: <IconCheck size={26} strokeWidth={3} />, ...m.success },
     duplicate: { cls: 'result-duplicate', icon: <IconAlert size={24} />, ...m.duplicate },
+    not_checked_in: { cls: 'result-notfound', icon: <IconX size={26} strokeWidth={3} />, title: 'Belum Check-in', sub: 'Check-out hanya untuk peserta yang sudah check-in' },
     not_found: { cls: 'result-notfound', icon: <IconX size={26} strokeWidth={3} />, title: 'Tidak Terdaftar', sub: 'Kode tidak ada di data peserta' },
     error: { cls: 'result-error', icon: <IconWifiOff size={24} />, title: 'Gagal Memeriksa', sub: 'Cek koneksi internet, lalu scan ulang' },
   }[result.kind];
 
-  const p = result.kind === 'success' || result.kind === 'duplicate' ? result.participant : null;
+  const p = result.kind === 'success' || result.kind === 'duplicate' || result.kind === 'not_checked_in' ? result.participant : null;
 
   return (
     <div
@@ -346,6 +349,9 @@ function ResultSheet({ result, mode, onDismiss }: { result: ScanResult; mode: Mo
               </div>
             )}
           </dl>
+          {result.kind === 'not_checked_in' && (
+            <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 8 }}>Hubungi Leader untuk verifikasi lebih lanjut.</p>
+          )}
         </div>
       )}
 
