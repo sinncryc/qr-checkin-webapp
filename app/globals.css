@@ -331,6 +331,10 @@ h1, h2, h3, p { margin: 0; }
   padding: 6px 10px; border-radius: 999px;
   background: rgba(255,255,255,0.08); font-size: 13px; font-weight: 600;
 }
+.stat-chip-btn { border: 1px solid rgba(255,255,255,0.3); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.staff-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.staff-overlay { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(0, 20, 46, 0.72); }
+.staff-dialog { width: min(420px, 100%); display: flex; flex-direction: column; gap: 12px; color: var(--text); }
 .camera-error {
   position: absolute; inset: 0; z-index: 4;
   display: flex; flex-direction: column; align-items: center; justify-content: center;

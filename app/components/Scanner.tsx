@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Participant } from '@/lib/db';
 import { EVENT } from '@/lib/event';
+import { playSound, unlockAudio } from '@/lib/sound';
 import {
   IconAlert, IconArrowLeft, IconCameraOff, IconCheck, IconKeyboard, IconWifiOff, IconX,
 } from './Icons';
@@ -36,6 +37,7 @@ const MODES = {
 type Mode = keyof typeof MODES;
 
 const DEVICE_KEY = 'kmfest-device-name';
+const STAFF_KEY = 'kmfest-staff-name';
 
 function getDeviceName(): string {
   // ?device=Gate-A in the URL overrides; otherwise a stable random name per phone.
@@ -72,12 +74,40 @@ export default function Scanner({ mode }: { mode: Mode }) {
   const scannerRef = useRef<any>(null);
   const busyRef = useRef(false);
   const deviceRef = useRef('');
+  const [staff, setStaff] = useState('');
+  const [askStaff, setAskStaff] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
 
   useEffect(() => {
     const name = getDeviceName();
     deviceRef.current = name;
     setDevice(name);
+    // Check-out records the officer's name (shown on the PDF and Excel); saved on this device.
+    if (mode === 'checkout') {
+      let saved = '';
+      try { saved = localStorage.getItem(STAFF_KEY) || ''; } catch { /* private mode */ }
+      setStaff(saved);
+      if (saved) deviceRef.current = saved;
+      else setAskStaff(true);
+    }
+  }, [mode]);
+
+  // Phones block audio until the page is touched: any tap unlocks it.
+  useEffect(() => {
+    const unlock = () => { unlockAudio().then(setSoundOn); };
+    unlock();
+    window.addEventListener('pointerdown', unlock);
+    return () => window.removeEventListener('pointerdown', unlock);
   }, []);
+
+  function saveStaff(name: string) {
+    const clean = name.trim().slice(0, 60);
+    if (!clean) return;
+    try { localStorage.setItem(STAFF_KEY, clean); } catch { /* private mode */ }
+    setStaff(clean);
+    deviceRef.current = clean;
+    setAskStaff(false);
+  }
 
   const resume = useCallback(() => {
     setResult({ kind: 'idle' });
@@ -112,8 +142,8 @@ export default function Scanner({ mode }: { mode: Mode }) {
     }
 
     setResult(next);
-    if (next.kind === 'success') { setSessionCount((n) => n + 1); vibrate(80); }
-    else vibrate([60, 60, 60]);
+    if (next.kind === 'success') { setSessionCount((n) => n + 1); vibrate(80); playSound('success'); }
+    else { vibrate([60, 60, 60]); playSound(next.kind === 'duplicate' ? 'duplicate' : 'error'); }
     // No auto-dismiss: the result stays until the operator taps it (resume).
   }, [m.api]);
 
@@ -176,9 +206,18 @@ export default function Scanner({ mode }: { mode: Mode }) {
         <div className="topbar-text">
           <h1 className="topbar-title">{EVENT.short}<span className="sr-only"> — {m.label}</span></h1>
           <p style={{ fontSize: 12, opacity: 0.7, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {mode === 'checkout' && 'Check-out · '}<span className="sr-only">Perangkat: </span>{device || '…'}
+            {mode === 'checkout' ? (
+              <button type="button" className="staff-link" onClick={() => setAskStaff(true)}>
+                Check-out · Petugas: {staff || 'belum diisi'}
+              </button>
+            ) : (<><span className="sr-only">Perangkat: </span>{device || '…'}</>)}
           </p>
         </div>
+        {!soundOn && (
+          <button type="button" className="stat-chip stat-chip-btn" onClick={() => unlockAudio().then(setSoundOn)}>
+            Aktifkan suara
+          </button>
+        )}
         <span className="stat-chip" aria-live="polite">
           <IconCheck size={14} /> <span className="tnum">{sessionCount}</span> sesi ini
         </span>
@@ -239,6 +278,10 @@ export default function Scanner({ mode }: { mode: Mode }) {
       </footer>
 
       {result.kind !== 'idle' && <ResultSheet result={result} mode={mode} onDismiss={resume} />}
+
+      {askStaff && (
+        <StaffDialog initial={staff} onSave={saveStaff} onCancel={staff ? () => setAskStaff(false) : undefined} />
+      )}
     </main>
   );
 }
@@ -310,13 +353,33 @@ function ResultSheet({ result, mode, onDismiss }: { result: ScanResult; mode: Mo
         <div className="result-card" style={{ textAlign: 'center' }}>
           <p style={{ fontSize: 12, color: 'var(--text-subtle)', fontWeight: 600, letterSpacing: '0.06em' }}>KODE TERBACA</p>
           <p className="tnum" style={{ fontSize: 20, fontWeight: 800, marginTop: 4, wordBreak: 'break-all' }}>{result.code}</p>
-          <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 8 }}>Arahkan peserta ke meja helpdesk.</p>
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 8 }}>Hubungi Leader untuk verifikasi lebih lanjut.</p>
         </div>
       )}
 
       <div className="result-foot">
         <p className="result-tap">Ketuk panel ini untuk scan berikutnya</p>
       </div>
+    </div>
+  );
+}
+
+function StaffDialog({ initial, onSave, onCancel }: { initial: string; onSave: (n: string) => void; onCancel?: () => void }) {
+  const [name, setName] = useState(initial);
+  return (
+    <div className="staff-overlay">
+      <form className="card staff-dialog" role="dialog" aria-modal="true" aria-labelledby="staff-title"
+        onSubmit={(e) => { e.preventDefault(); onSave(name); }}>
+        <h2 id="staff-title" className="card-title">Nama Petugas Check-out</h2>
+        <p className="card-sub">Dicatat pada setiap data check-out, bukti check-out (PDF), dan rekap Excel. Tersimpan di perangkat ini.</p>
+        <label htmlFor="staff" className="sr-only">Nama petugas</label>
+        <input id="staff" className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus
+          autoComplete="name" maxLength={60} placeholder="Nama lengkap" />
+        <div style={{ display: 'flex', gap: 10 }}>
+          {onCancel && <button type="button" className="btn btn-ghost" style={{ color: 'var(--text)', borderColor: 'var(--border)' }} onClick={onCancel}>Batal</button>}
+          <button type="submit" className="btn btn-primary" disabled={!name.trim()}>Simpan</button>
+        </div>
+      </form>
     </div>
   );
 }
