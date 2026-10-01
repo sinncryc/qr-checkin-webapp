@@ -4,11 +4,11 @@ import { ensureSchema } from './db';
 let ready = false;
 
 /**
- * One row per claim. UNIQUE on participant_id = one voucher per person, UNIQUE on
- * voucher_code = a card can't be handed out twice; both are enforced by Postgres, so two
- * tablets saving at the same moment can't both win.
- * No foreign key on purpose: deleting/re-importing participants must never silently wipe
- * signed claims.
+ * One row per check-out. UNIQUE on participant_id = one check-out per person, enforced by
+ * Postgres, so two tablets saving at the same moment can't both win.
+ * The table keeps its old name (voucher_claims) so existing rows survive; voucher_code and
+ * signature are legacy columns from the voucher+signature flow and are now nullable.
+ * No foreign key on purpose: deleting/re-importing participants must never silently wipe check-outs.
  */
 export async function ensureVoucherSchema() {
   await ensureSchema();
@@ -17,19 +17,18 @@ export async function ensureVoucherSchema() {
     CREATE TABLE IF NOT EXISTS voucher_claims (
       id serial PRIMARY KEY,
       participant_id integer UNIQUE NOT NULL,
-      voucher_code text UNIQUE NOT NULL,
-      signature text NOT NULL,
+      voucher_code text UNIQUE,
+      signature text,
       staff_name text,
       claimed_at timestamptz DEFAULT now()
     );
   `;
+  // Legacy columns from the voucher+signature flow; no-op once already nullable.
+  await sql`ALTER TABLE voucher_claims ALTER COLUMN voucher_code DROP NOT NULL, ALTER COLUMN signature DROP NOT NULL;`;
   ready = true;
 }
 
-export const claimNo = (id: number) => `VC-${String(id).padStart(4, '0')}`;
-
-/** Letters, digits and dashes only, uppercase: what the tablet sends and what we store. */
-export const normalizeCode = (v: unknown) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9-]/g, '');
+export const claimNo = (id: number) => `CO-${String(id).padStart(4, '0')}`;
 
 // Extra columns live in raw_data (the original Microsoft List row). Header names differ per
 // export, so match loosely: lowercase, punctuation stripped, first candidate that has a value.
@@ -74,9 +73,7 @@ export const wibLong = (iso: string | Date) =>
 export type ClaimRow = {
   claim_id: number;
   claimed_at: string;
-  voucher_code: string;
   staff_name: string | null;
-  signature: string;
   qr_value: string | null;
   name: string | null;
   company: string | null;
@@ -84,11 +81,11 @@ export type ClaimRow = {
   raw_data: unknown;
 };
 
-/** All claims, oldest first. LEFT JOIN so a claim survives even if its participant was deleted. */
+/** All check-outs, oldest first. LEFT JOIN so a check-out survives even if its participant was deleted. */
 export async function listClaims(): Promise<ClaimRow[]> {
   await ensureVoucherSchema();
   const { rows } = await sql<ClaimRow>`
-    SELECT c.id AS claim_id, c.claimed_at, c.voucher_code, c.staff_name, c.signature,
+    SELECT c.id AS claim_id, c.claimed_at, c.staff_name,
            p.qr_value, p.name, p.company, p.constraint_value, p.raw_data
     FROM voucher_claims c
     LEFT JOIN participants p ON p.id = c.participant_id

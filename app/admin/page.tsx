@@ -164,7 +164,7 @@ function ResetCard({ state }: { state?: string }) {
     <section className="card">
       <p className="card-title">Kosongkan data peserta</p>
       <p className="card-sub" style={{ marginBottom: 16 }}>
-        Menghapus <b>semua</b> peserta, status check-in, dan klaim voucher. Threshold & label Track tetap. Download CSV
+        Menghapus <b>semua</b> peserta, status check-in, dan data check-out. Threshold & label Track tetap. Download CSV
         dulu sebagai cadangan.
       </p>
       {state === '1' && (
@@ -279,21 +279,21 @@ async function VoucherCard() {
 
   return (
     <section className="card">
-      <p className="card-title">Klaim e-voucher</p>
+      <p className="card-title">Check-out peserta</p>
       <p className="card-sub" style={{ marginBottom: 16 }}>
-        Rekap Excel (klaim, belum klaim, ringkasan per Track) dan tanda terima PDF bertanda tangan,
+        Rekap Excel (sudah check-out, belum check-out, ringkasan per Track) dan bukti check-out PDF,
         satu halaman A4 per peserta.
       </p>
       <p style={{ fontSize: 14, marginBottom: 16 }}>
         <strong className="tnum">{claimed}</strong> dari <strong className="tnum">{total}</strong> peserta
-        sudah klaim.
+        telah melakukan check-out.
       </p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <a href="/api/admin/voucher" className="btn btn-primary" download>
           <IconFile size={20} /> Download Rekap Excel
         </a>
         <Link href="/admin/receipts" className="btn btn-ghost" style={{ color: 'var(--text)', borderColor: 'var(--border)', background: 'var(--surface-muted)' }}>
-          <IconTicket size={20} /> Buka Tanda Terima (PDF)
+          <IconTicket size={20} /> Buka Bukti Check-out (PDF)
         </Link>
       </div>
     </section>

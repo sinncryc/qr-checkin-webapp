@@ -10,8 +10,8 @@ import PrintButton from './PrintButton';
 export const dynamic = 'force-dynamic';
 
 /**
- * One A4 receipt per claim. "Simpan PDF" uses the browser's print dialog (Save as PDF),
- * so no PDF library is needed.
+ * One A4 check-out record per participant. "Simpan PDF" uses the browser's print dialog
+ * (Save as PDF), so no PDF library is needed.
  */
 export default async function ReceiptsPage() {
   if (!isAdmin()) redirect('/admin');
@@ -24,24 +24,26 @@ export default async function ReceiptsPage() {
       <div className="receipts-bar no-print">
         <Link href="/admin" className="icon-btn" aria-label="Kembali ke admin"><IconArrowLeft size={20} /></Link>
         <div style={{ flex: 1 }}>
-          <h1 className="topbar-title">Tanda terima e-voucher</h1>
-          <p className="topbar-sub">{claims.length} halaman · pilih &quot;Save as PDF&quot; di dialog cetak</p>
+          <h1 className="topbar-title">Bukti Check-out Peserta</h1>
+          <p className="topbar-sub">{claims.length} halaman · pilih &quot;Save as PDF&quot; pada dialog cetak</p>
         </div>
         {claims.length > 0 && <PrintButton />}
       </div>
 
-      {claims.length === 0 && <p className="no-print" style={{ padding: 16 }}>Belum ada klaim voucher.</p>}
+      {claims.length === 0 && <p className="no-print" style={{ padding: 16 }}>Belum ada data check-out.</p>}
 
       {claims.map((c, i) => {
         const d = details(c.raw_data);
         const rows: [string, string | null][] = [
-          ['Nama', c.name],
+          ['Nama Peserta', c.name],
           ['Perusahaan', c.company],
           ['Jabatan', d.jabatan],
           ['Posisi / Divisi', d.posisi],
           [track, c.constraint_value],
           ['ID Registrasi · Email', [c.qr_value, d.email].filter(Boolean).join(' · ')],
           ['No. WhatsApp', d.whatsapp],
+          ['Waktu Check-out', `${wibLong(c.claimed_at)} WIB`],
+          ['Petugas Verifikasi', c.staff_name],
         ];
         return (
           <article className="receipt" key={c.claim_id}>
@@ -53,11 +55,11 @@ export default async function ReceiptsPage() {
             <div className="receipt-body">
               <div className="receipt-title-row">
                 <div>
-                  <h2 className="receipt-title">TANDA TERIMA E-VOUCHER</h2>
+                  <h2 className="receipt-title">BUKTI CHECK-OUT PESERTA</h2>
                   <p className="receipt-sub">{EVENT.name} 2026 · {EVENT.dateLabel}</p>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <p className="receipt-sub">No. klaim</p>
+                  <p className="receipt-sub">No. Dokumen</p>
                   <p className="receipt-mono" style={{ fontSize: 16 }}>{claimNo(c.claim_id)}</p>
                 </div>
               </div>
@@ -70,31 +72,19 @@ export default async function ReceiptsPage() {
                 </tbody>
               </table>
 
-              <div className="receipt-code">
-                <p className="receipt-sub" style={{ fontWeight: 600 }}>Kode e-voucher</p>
-                <p className="receipt-mono" style={{ fontSize: 30, letterSpacing: '0.1em' }}>{c.voucher_code}</p>
-              </div>
-
-              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6 }}>
-                Saya yang bertanda tangan di bawah ini menyatakan telah menerima e-voucher dengan kode di atas
-                sebagai apresiasi keikutsertaan dalam {EVENT.name} 2026.
+              <p className="receipt-note">
+                Dengan ini dinyatakan bahwa peserta sebagaimana tersebut di atas telah menyelesaikan rangkaian
+                kegiatan {EVENT.name} 2026 dan telah melakukan check-out yang diverifikasi oleh petugas
+                pada waktu yang tercantum.
               </p>
 
-              <div className="receipt-signs">
-                <div>
-                  <p className="receipt-sub">Penerima</p>
-                  <img className="receipt-sig" src={c.signature} alt={`Tanda tangan ${c.name ?? 'penerima'}`} />
-                  <p className="receipt-signer">{c.name}</p>
-                </div>
-                <div>
-                  <p className="receipt-sub">Dicatat oleh</p>
-                  <p className="receipt-sig receipt-when">{wibLong(c.claimed_at)} WIB</p>
-                  <p className="receipt-signer">{c.staff_name || '—'}</p>
-                </div>
-              </div>
+              <p className="receipt-stamp">
+                Dokumen ini diterbitkan secara elektronik oleh sistem registrasi {EVENT.name} 2026 dan sah
+                tanpa tanda tangan.
+              </p>
 
               <footer className="receipt-foot">
-                <span>Dibuat otomatis oleh sistem klaim e-voucher {EVENT.name} 2026</span>
+                <span>Sistem Registrasi {EVENT.name} 2026</span>
                 <span>Halaman {i + 1} dari {claims.length}</span>
               </footer>
             </div>

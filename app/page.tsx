@@ -42,9 +42,20 @@ export default function HomePage() {
         <Link href="/voucher" className="role-card">
           <span className="role-icon"><IconTicket size={28} /></span>
           <span className="role-body">
-            <span className="role-title" style={{ display: 'block' }}>Klaim E-Voucher</span>
+            <span className="role-title" style={{ display: 'block' }}>Check-out</span>
             <span className="role-desc" style={{ display: 'block' }}>
-              Panitia penutupan (tablet) — scan QR, isi kode voucher, tanda tangan peserta
+              Tim Check-out — pindai QR atau input ID registrasi peserta pada sesi penutupan
+            </span>
+          </span>
+          <IconChevronRight className="role-chevron" />
+        </Link>
+
+        <Link href="/dashboard/checkout" className="role-card">
+          <span className="role-icon role-icon-accent"><IconChart size={28} /></span>
+          <span className="role-body">
+            <span className="role-title" style={{ display: 'block' }}>Dashboard Check-out</span>
+            <span className="role-desc" style={{ display: 'block' }}>
+              Leader — pantau jumlah peserta check-out per Track
             </span>
           </span>
           <IconChevronRight className="role-chevron" />
