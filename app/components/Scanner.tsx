@@ -24,7 +24,7 @@ type CameraState = 'starting' | 'live' | 'denied';
 const MODES = {
   checkin: {
     api: '/api/checkin',
-    label: 'Scanner',
+    label: 'Check-in',
     success: { title: 'Check-in Berhasil', sub: 'Silakan masuk' },
     duplicate: { title: 'Sudah Check-in', sub: 'QR ini sudah pernah dipakai', first: 'Check-in pertama' },
   },
@@ -37,26 +37,9 @@ const MODES = {
 } as const;
 type Mode = keyof typeof MODES;
 
-const DEVICE_KEY = 'kmfest-device-name';
+// Officer name, shared by /scan and /voucher on the same browser (same localStorage key),
+// so filling it in on one station carries over to the other.
 const STAFF_KEY = 'kmfest-staff-name';
-
-function getDeviceName(): string {
-  // ?device=Gate-A in the URL overrides; otherwise a stable random name per phone.
-  try {
-    const fromUrl = new URLSearchParams(window.location.search).get('device');
-    if (fromUrl) {
-      localStorage.setItem(DEVICE_KEY, fromUrl);
-      return fromUrl;
-    }
-    const saved = localStorage.getItem(DEVICE_KEY);
-    if (saved) return saved;
-    const generated = `HP-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-    localStorage.setItem(DEVICE_KEY, generated);
-    return generated;
-  } catch {
-    return 'HP-UNKNOWN';
-  }
-}
 
 function vibrate(pattern: number | number[]) {
   try { navigator.vibrate?.(pattern); } catch { /* not supported */ }
@@ -66,7 +49,6 @@ export default function Scanner({ mode }: { mode: Mode }) {
   const m = MODES[mode];
   const [camera, setCamera] = useState<CameraState>('starting');
   const [result, setResult] = useState<ScanResult>({ kind: 'idle' });
-  const [device, setDevice] = useState('');
   const [sessionCount, setSessionCount] = useState(0);
   const [manualOpen, setManualOpen] = useState(false);
   const [manualCode, setManualCode] = useState('');
@@ -79,19 +61,14 @@ export default function Scanner({ mode }: { mode: Mode }) {
   const [askStaff, setAskStaff] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
 
+  // The officer's name is recorded with every check-in/check-out (exports, PDF, Excel).
   useEffect(() => {
-    const name = getDeviceName();
-    deviceRef.current = name;
-    setDevice(name);
-    // Check-out records the officer's name (shown on the PDF and Excel); saved on this device.
-    if (mode === 'checkout') {
-      let saved = '';
-      try { saved = localStorage.getItem(STAFF_KEY) || ''; } catch { /* private mode */ }
-      setStaff(saved);
-      if (saved) deviceRef.current = saved;
-      else setAskStaff(true);
-    }
-  }, [mode]);
+    let saved = '';
+    try { saved = localStorage.getItem(STAFF_KEY) || ''; } catch { /* private mode */ }
+    setStaff(saved);
+    deviceRef.current = saved;
+    if (!saved) setAskStaff(true);
+  }, []);
 
   // Phones block audio until the page is touched: any tap unlocks it.
   useEffect(() => {
@@ -208,11 +185,9 @@ export default function Scanner({ mode }: { mode: Mode }) {
         <div className="topbar-text">
           <h1 className="topbar-title">{EVENT.short}<span className="sr-only"> — {m.label}</span></h1>
           <p style={{ fontSize: 12, opacity: 0.7, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {mode === 'checkout' ? (
-              <button type="button" className="staff-link" onClick={() => setAskStaff(true)}>
-                Check-out · Petugas: {staff || 'belum diisi'}
-              </button>
-            ) : (<><span className="sr-only">Perangkat: </span>{device || '…'}</>)}
+            <button type="button" className="staff-link" onClick={() => setAskStaff(true)}>
+              {mode === 'checkout' ? 'Check-out' : 'Check-in'} · Petugas: {staff || 'belum diisi'}
+            </button>
           </p>
         </div>
         {!soundOn && (
@@ -376,8 +351,8 @@ function StaffDialog({ initial, onSave, onCancel }: { initial: string; onSave: (
     <div className="staff-overlay">
       <form className="card staff-dialog" role="dialog" aria-modal="true" aria-labelledby="staff-title"
         onSubmit={(e) => { e.preventDefault(); onSave(name); }}>
-        <h2 id="staff-title" className="card-title">Nama Petugas Check-out</h2>
-        <p className="card-sub">Dicatat pada setiap data check-out, bukti check-out (PDF), dan rekap Excel. Tersimpan di perangkat ini.</p>
+        <h2 id="staff-title" className="card-title">Nama Petugas</h2>
+        <p className="card-sub">Dicatat pada setiap data check-in dan check-out. Tersimpan di perangkat ini dan otomatis terpakai di halaman check-in maupun check-out.</p>
         <label htmlFor="staff" className="sr-only">Nama petugas</label>
         <input id="staff" className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus
           autoComplete="name" maxLength={60} placeholder="Nama lengkap" />

@@ -20,10 +20,8 @@ export default function HomePage() {
         <Link href="/scan" className="role-card">
           <span className="role-icon"><IconScan size={28} /></span>
           <span className="role-body">
-            <span className="role-title" style={{ display: 'block' }}>Scanner</span>
-            <span className="role-desc" style={{ display: 'block' }}>
-              Panitia Check-in — scan QR peserta di pintu masuk
-            </span>
+            <span className="role-title" style={{ display: 'block' }}>Check-in</span>
+            <span className="role-desc" style={{ display: 'block' }}>Tim Registrasi</span>
           </span>
           <IconChevronRight className="role-chevron" />
         </Link>
@@ -31,10 +29,8 @@ export default function HomePage() {
         <Link href="/dashboard" className="role-card">
           <span className="role-icon role-icon-accent"><IconChart size={28} /></span>
           <span className="role-body">
-            <span className="role-title" style={{ display: 'block' }}>Dashboard</span>
-            <span className="role-desc" style={{ display: 'block' }}>
-              Event Leader — pantau progres & rekomendasi Open Gate
-            </span>
+            <span className="role-title" style={{ display: 'block' }}>Dashboard Check-in</span>
+            <span className="role-desc" style={{ display: 'block' }}>Leader</span>
           </span>
           <IconChevronRight className="role-chevron" />
         </Link>
@@ -43,9 +39,7 @@ export default function HomePage() {
           <span className="role-icon"><IconTicket size={28} /></span>
           <span className="role-body">
             <span className="role-title" style={{ display: 'block' }}>Check-out</span>
-            <span className="role-desc" style={{ display: 'block' }}>
-              Tim Check-out — pindai QR atau input ID registrasi peserta pada sesi penutupan
-            </span>
+            <span className="role-desc" style={{ display: 'block' }}>Tim Check Out</span>
           </span>
           <IconChevronRight className="role-chevron" />
         </Link>
@@ -54,9 +48,7 @@ export default function HomePage() {
           <span className="role-icon role-icon-accent"><IconChart size={28} /></span>
           <span className="role-body">
             <span className="role-title" style={{ display: 'block' }}>Dashboard Check-out</span>
-            <span className="role-desc" style={{ display: 'block' }}>
-              Leader — pantau jumlah peserta check-out per Track
-            </span>
+            <span className="role-desc" style={{ display: 'block' }}>Leader</span>
           </span>
           <IconChevronRight className="role-chevron" />
         </Link>

@@ -117,7 +117,7 @@ export default function CheckoutDashboardPage() {
                         <div className="bar-fill" style={{ width: `${Math.min(p, 100)}%` }} />
                       </div>
                       <p className="track-count tnum">
-                        {t.checkedOut} dari {t.total} peserta ({p}%) · {t.checkedIn} hadir
+                        {t.checkedOut} dari {t.total} peserta sudah check-out
                       </p>
                     </li>
                   );

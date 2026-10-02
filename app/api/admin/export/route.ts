@@ -25,7 +25,7 @@ export async function GET() {
 
   const header = [
     'UniqueCode', 'FullName', 'Company', config?.constraint_label || 'Track',
-    'CheckInStatus', 'CheckInTime', 'CheckInDevice',
+    'CheckInStatus', 'CheckInTime', 'CheckInOfficer',
   ];
 
   const body = rows.map((p) => [
