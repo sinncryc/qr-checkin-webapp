@@ -164,7 +164,7 @@ function ResetCard({ state }: { state?: string }) {
     <section className="card">
       <p className="card-title">Kosongkan data peserta</p>
       <p className="card-sub" style={{ marginBottom: 16 }}>
-        Menghapus <b>semua</b> peserta, status check-in, dan data check-out. Threshold & label Track tetap. Download CSV
+        Menghapus <b>semua</b> peserta, status check-in, dan data check-out. Threshold & label Track tetap. Download Excel
         dulu sebagai cadangan.
       </p>
       {state === '1' && (
@@ -247,7 +247,7 @@ async function ExportCard() {
     <section className="card">
       <p className="card-title">Export hasil check-in</p>
       <p className="card-sub" style={{ marginBottom: 16 }}>
-        File CSV berisi semua peserta beserta status, waktu, dan perangkat check-in.
+        File Excel dengan kolom asli data peserta, ditambah status check-in dan check-out (waktu, petugas, perangkat).
       </p>
 
       <p style={{ fontSize: 14, marginBottom: 16 }}>
@@ -262,7 +262,7 @@ async function ExportCard() {
         </div>
       ) : (
         <a href="/api/admin/export" className="btn btn-primary" download>
-          <IconFile size={20} /> Download CSV
+          <IconFile size={20} /> Download Excel
         </a>
       )}
     </section>

@@ -29,6 +29,7 @@ export async function ensureSchema() {
 
   // Added after the first version of the schema - safe to run on existing tables.
   await sql`ALTER TABLE participants ADD COLUMN IF NOT EXISTS checked_in_device text;`;
+  await sql`ALTER TABLE participants ADD COLUMN IF NOT EXISTS checked_in_staff text;`;
 
   await sql`
     CREATE TABLE IF NOT EXISTS event_config (
@@ -42,6 +43,8 @@ export async function ensureSchema() {
       updated_at timestamptz DEFAULT now()
     );
   `;
+  // Header order of the imported file (jsonb objects don't keep key order), used by the export.
+  await sql`ALTER TABLE event_config ADD COLUMN IF NOT EXISTS columns jsonb;`;
 
   initialized = true;
 }
@@ -54,6 +57,7 @@ export type Participant = {
   constraint_value: string | null;
   checked_in_at: string | null;
   checked_in_device: string | null;
+  checked_in_staff?: string | null;
 };
 
 export type EventConfig = {
@@ -64,6 +68,7 @@ export type EventConfig = {
   company_column_name: string | null;
   constraint_column_name: string | null;
   open_gate_threshold_pct: number;
+  columns: string[] | null;
 };
 
 export async function getEventConfig(): Promise<EventConfig | null> {

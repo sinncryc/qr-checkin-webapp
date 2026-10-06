@@ -7,14 +7,14 @@ import { claimNo, ensureVoucherSchema } from '@/lib/voucher';
 export const dynamic = 'force-dynamic';
 
 /**
- * Check-out, same contract as /api/checkin: body { qr_value, device },
+ * Check-out, same contract as /api/checkin: body { qr_value, device, staff },
  * status success | duplicate | not_checked_in | not_found. `checkout` carries the recorded time and officer.
  * Only participants who checked in at the entrance can check out.
  */
 async function handlePOST(req: NextRequest) {
   await ensureVoucherSchema();
 
-  let body: { qr_value?: string; device?: string };
+  let body: { qr_value?: string; device?: string; staff?: string };
   try {
     body = await req.json();
   } catch {
@@ -22,6 +22,7 @@ async function handlePOST(req: NextRequest) {
   }
   const qrValue = (body.qr_value || '').trim().toUpperCase();
   const device = (body.device || '').trim().slice(0, 64) || null;
+  const staff = (body.staff || '').trim().slice(0, 60) || null;
   if (!qrValue) return NextResponse.json({ status: 'error', message: 'qr_value is required' }, { status: 400 });
 
   // Only the fields the scanner shows; email/WhatsApp in raw_data stay server-side.
@@ -36,7 +37,7 @@ async function handlePOST(req: NextRequest) {
   // UNIQUE(participant_id) makes this atomic: of two devices scanning at once, one inserts.
   type Row = { id: number; staff_name: string | null; claimed_at: string };
   const { rows: inserted } = await sql<Row>`
-    INSERT INTO voucher_claims (participant_id, staff_name) VALUES (${id}, ${device})
+    INSERT INTO voucher_claims (participant_id, staff_name, device) VALUES (${id}, ${staff}, ${device})
     ON CONFLICT (participant_id) DO NOTHING
     RETURNING id, staff_name, claimed_at;
   `;

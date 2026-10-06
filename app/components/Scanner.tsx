@@ -40,6 +40,23 @@ type Mode = keyof typeof MODES;
 // Officer name, shared by /scan and /voucher on the same browser (same localStorage key),
 // so filling it in on one station carries over to the other.
 const STAFF_KEY = 'kmfest-staff-name';
+const DEVICE_KEY = 'kmfest-device-name';
+
+/** Device label for the exports: ?device=Gate-A in the URL, else a stable random id per browser. */
+function getDeviceName(): string {
+  try {
+    const fromUrl = new URLSearchParams(window.location.search).get('device');
+    if (fromUrl) localStorage.setItem(DEVICE_KEY, fromUrl);
+    let name = localStorage.getItem(DEVICE_KEY);
+    if (!name) {
+      name = `HP-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+      localStorage.setItem(DEVICE_KEY, name);
+    }
+    return name;
+  } catch {
+    return 'HP-UNKNOWN';
+  }
+}
 
 function vibrate(pattern: number | number[]) {
   try { navigator.vibrate?.(pattern); } catch { /* not supported */ }
@@ -57,6 +74,7 @@ export default function Scanner({ mode }: { mode: Mode }) {
   const scannerRef = useRef<any>(null);
   const busyRef = useRef(false);
   const deviceRef = useRef('');
+  const staffRef = useRef('');
   const [staff, setStaff] = useState('');
   const [askStaff, setAskStaff] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
@@ -66,7 +84,8 @@ export default function Scanner({ mode }: { mode: Mode }) {
     let saved = '';
     try { saved = localStorage.getItem(STAFF_KEY) || ''; } catch { /* private mode */ }
     setStaff(saved);
-    deviceRef.current = saved;
+    staffRef.current = saved;
+    deviceRef.current = getDeviceName();
     if (!saved) setAskStaff(true);
   }, []);
 
@@ -83,7 +102,7 @@ export default function Scanner({ mode }: { mode: Mode }) {
     if (!clean) return;
     try { localStorage.setItem(STAFF_KEY, clean); } catch { /* private mode */ }
     setStaff(clean);
-    deviceRef.current = clean;
+    staffRef.current = clean;
     setAskStaff(false);
   }
 
@@ -105,7 +124,7 @@ export default function Scanner({ mode }: { mode: Mode }) {
       const res = await fetch(m.api, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ qr_value: code, device: deviceRef.current }),
+        body: JSON.stringify({ qr_value: code, device: deviceRef.current, staff: staffRef.current }),
       });
       const data = await res.json();
       if (!res.ok || data.status === 'error') next = { kind: 'error' };
@@ -113,7 +132,7 @@ export default function Scanner({ mode }: { mode: Mode }) {
       else if (data.status === 'not_checked_in') next = { kind: 'not_checked_in', participant: data.participant };
       else if (data.status === 'duplicate') {
         const p = data.participant;
-        next = { kind: 'duplicate', participant: p, first: data.checkout ?? { at: p.checked_in_at, by: p.checked_in_device } };
+        next = { kind: 'duplicate', participant: p, first: data.checkout ?? { at: p.checked_in_at, by: p.checked_in_staff || p.checked_in_device } };
       }
       else next = { kind: 'not_found', code };
     } catch {

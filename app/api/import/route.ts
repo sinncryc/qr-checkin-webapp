@@ -89,14 +89,15 @@ async function handlePOST(req: NextRequest) {
   await sql`
     INSERT INTO event_config (
       constraint_label, qr_column_name, name_column_name, company_column_name,
-      constraint_column_name, open_gate_threshold_pct
+      constraint_column_name, open_gate_threshold_pct, columns
     ) VALUES (
       ${mapping.constraintLabel || 'Track'},
       ${mapping.qrColumn},
       ${mapping.nameColumn || null},
       ${mapping.companyColumn || null},
       ${mapping.constraintColumn || null},
-      ${previous?.open_gate_threshold_pct ?? 70}
+      ${previous?.open_gate_threshold_pct ?? 70},
+      ${JSON.stringify(Object.keys(rows[0]))}
     );
   `;
 

@@ -6,7 +6,7 @@ import { ensureSchema, Participant } from '@/lib/db';
 async function handlePOST(req: NextRequest) {
   await ensureSchema();
 
-  let body: { qr_value?: string; device?: string };
+  let body: { qr_value?: string; device?: string; staff?: string };
   try {
     body = await req.json();
   } catch {
@@ -16,6 +16,7 @@ async function handlePOST(req: NextRequest) {
   // Codes are generated as uppercase (KMF-XXXXXXXX); normalise so typed input matches too.
   const qrValue = (body.qr_value || '').trim().toUpperCase();
   const device = (body.device || '').trim().slice(0, 64) || null;
+  const staff = (body.staff || '').trim().slice(0, 60) || null;
   if (!qrValue) {
     return NextResponse.json({ status: 'error', message: 'qr_value is required' }, { status: 400 });
   }
@@ -23,9 +24,9 @@ async function handlePOST(req: NextRequest) {
   // Atomic, race-safe check-in: only one concurrent request can ever win this update.
   const updateResult = await sql<Participant>`
     UPDATE participants
-    SET checked_in_at = now(), checked_in_device = ${device}
+    SET checked_in_at = now(), checked_in_device = ${device}, checked_in_staff = ${staff}
     WHERE qr_value = ${qrValue} AND checked_in_at IS NULL
-    RETURNING qr_value, name, company, constraint_value, checked_in_at, checked_in_device;
+    RETURNING qr_value, name, company, constraint_value, checked_in_at, checked_in_device, checked_in_staff;
   `;
 
   if (updateResult.rows.length > 0) {
@@ -34,7 +35,7 @@ async function handlePOST(req: NextRequest) {
 
   // 0 rows updated - distinguish "already checked in" from "not found".
   const existing = await sql<Participant>`
-    SELECT qr_value, name, company, constraint_value, checked_in_at, checked_in_device FROM participants WHERE qr_value = ${qrValue} LIMIT 1;
+    SELECT qr_value, name, company, constraint_value, checked_in_at, checked_in_device, checked_in_staff FROM participants WHERE qr_value = ${qrValue} LIMIT 1;
   `;
 
   if (existing.rows.length > 0) {

@@ -25,6 +25,7 @@ export async function ensureVoucherSchema() {
   `;
   // Legacy columns from the voucher+signature flow; no-op once already nullable.
   await sql`ALTER TABLE voucher_claims ALTER COLUMN voucher_code DROP NOT NULL, ALTER COLUMN signature DROP NOT NULL;`;
+  await sql`ALTER TABLE voucher_claims ADD COLUMN IF NOT EXISTS device text;`;
   ready = true;
 }
 
