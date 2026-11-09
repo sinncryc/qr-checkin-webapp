@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { EVENT } from '@/lib/event';
 import { IconArrowLeft } from '../../components/Icons';
 
 type Track = { label: string; total: number; checkedIn: number; checkedOut: number };
@@ -12,6 +11,8 @@ type Stats = {
   checkedIn: number;
   tracks: Track[];
   constraintLabel: string;
+  grouped: boolean;
+  eventName: string;
   lastCheckOut: string | null;
 };
 
@@ -64,7 +65,7 @@ export default function CheckoutDashboardPage() {
         <Link href="/" className="icon-btn" aria-label="Kembali ke beranda"><IconArrowLeft size={20} /></Link>
         <div className="topbar-text">
           <h1 className="topbar-title">Dashboard Check-out</h1>
-          <p className="topbar-sub">Leader · {EVENT.name}</p>
+          <p className="topbar-sub">Leader · {stats?.eventName ?? '…'}</p>
         </div>
         {offline ? (
           <span className="pill pill-danger"><span className="dot" /> Offline</span>
@@ -95,7 +96,7 @@ export default function CheckoutDashboardPage() {
             </div>
           </section>
 
-          <section className="card" aria-labelledby="track-heading">
+          {stats.grouped && (<section className="card" aria-labelledby="track-heading">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
               <h2 id="track-heading" className="card-title">Check-out per {stats.constraintLabel}</h2>
               <span className="card-sub tnum">{pct(stats.claimed, stats.total)}% dari peserta terdaftar</span>
@@ -124,7 +125,7 @@ export default function CheckoutDashboardPage() {
                 })}
               </ul>
             )}
-          </section>
+          </section>)}
 
           <p className="card-sub tnum" style={{ textAlign: 'center', color: 'var(--on-blue-muted)' }}>
             {offline

@@ -3,7 +3,10 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Participant } from '@/lib/db';
-import { EVENT } from '@/lib/event';
+
+/** What the scan APIs return (lib/db scanView): no raw_data, plus the configured third field. */
+type ScanParticipant = Pick<Participant, 'qr_value' | 'name' | 'company' | 'checked_in_at' | 'checked_in_device' | 'checked_in_staff'>
+  & { extra: { label: string; value: string | null } | null };
 import { playSound, unlockAudio } from '@/lib/sound';
 import {
   IconAlert, IconArrowLeft, IconCameraOff, IconCheck, IconKeyboard, IconWifiOff, IconX,
@@ -12,9 +15,9 @@ import {
 type ScanResult =
   | { kind: 'idle' }
   | { kind: 'loading' }
-  | { kind: 'success'; participant: Participant }
-  | { kind: 'duplicate'; participant: Participant; first: { at: string | null; by: string | null } }
-  | { kind: 'not_checked_in'; participant: Participant }
+  | { kind: 'success'; participant: ScanParticipant }
+  | { kind: 'duplicate'; participant: ScanParticipant; first: { at: string | null; by: string | null } }
+  | { kind: 'not_checked_in'; participant: ScanParticipant }
   | { kind: 'not_found'; code: string }
   | { kind: 'error' };
 
@@ -202,7 +205,7 @@ export default function Scanner({ mode }: { mode: Mode }) {
         </Link>
         <img className="scanner-brand" src="/brand/web/astra-logo-white.png" alt="" aria-hidden="true" />
         <div className="topbar-text">
-          <h1 className="topbar-title">{EVENT.short}<span className="sr-only"> — {m.label}</span></h1>
+          <h1 className="sr-only">{m.label}</h1>
           <p style={{ fontSize: 12, opacity: 0.7, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             <button type="button" className="staff-link" onClick={() => setAskStaff(true)}>
               {mode === 'checkout' ? 'Check-out' : 'Check-in'} · Petugas: {staff || 'belum diisi'}
@@ -325,10 +328,10 @@ function ResultSheet({ result, mode, onDismiss }: { result: ScanResult; mode: Mo
           <p className="result-name">{p.name || 'Tanpa nama'}</p>
           <p className="result-company">{p.company || '—'}</p>
           <dl className="result-grid">
-            <div>
-              <dt>Track</dt>
-              <dd><span className="track-badge">{p.constraint_value || '—'}</span></dd>
-            </div>
+            {p.extra && (<div>
+              <dt>{p.extra.label}</dt>
+              <dd><span className="track-badge">{p.extra.value || '—'}</span></dd>
+            </div>)}
             <div>
               <dt>Kode</dt>
               <dd className="tnum" style={{ fontSize: 14 }}>{p.qr_value}</dd>

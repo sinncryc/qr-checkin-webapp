@@ -1,8 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { isAdmin } from '@/lib/auth';
-import { getEventConfig } from '@/lib/db';
-import { EVENT } from '@/lib/event';
+import { getSettings } from '@/lib/db';
 import { claimNo, details, listClaims, wibLong } from '@/lib/voucher';
 import { IconArrowLeft } from '../../components/Icons';
 import PrintButton from './PrintButton';
@@ -17,7 +16,7 @@ export default async function ReceiptsPage() {
   if (!isAdmin()) redirect('/admin');
 
   const claims = await listClaims();
-  const track = (await getEventConfig())?.constraint_label || 'Track';
+  const s = await getSettings();
 
   return (
     <main className="receipts">
@@ -35,11 +34,11 @@ export default async function ReceiptsPage() {
       {claims.map((c, i) => {
         const d = details(c.raw_data);
         const rows: [string, string | null][] = [
+          ...(s.grouped ? [[s.groupLabel, c.constraint_value] as [string, string | null]] : []),
           ['Nama Peserta', c.name],
           ['Perusahaan', c.company],
           ['Jabatan', d.jabatan],
           ['Posisi / Divisi', d.posisi],
-          [track, c.constraint_value],
           ['ID Registrasi · Email', [c.qr_value, d.email].filter(Boolean).join(' · ')],
           ['No. WhatsApp', d.whatsapp],
           ['Waktu Check-out', `${wibLong(c.claimed_at)} WIB`],
@@ -48,15 +47,15 @@ export default async function ReceiptsPage() {
         return (
           <article className="receipt" key={c.claim_id}>
             <header className="receipt-head">
-              <img src="/brand/web/logo-70.png" alt="70 Tahun Astra" style={{ height: 56 }} />
+              <img src="/brand/web/astra-logo-white.png" alt="Astra" style={{ height: 30 }} />
               <span className="receipt-divider" />
-              <img src="/brand/web/title-lockup.png" alt="Astra KM Fest 2026, Knowledge in Motion" style={{ height: 44 }} />
+              <span className="receipt-event">{s.eventName}</span>
             </header>
             <div className="receipt-body">
               <div className="receipt-title-row">
                 <div>
                   <h2 className="receipt-title">BUKTI CHECK-OUT PESERTA</h2>
-                  <p className="receipt-sub">{EVENT.name} 2026 · {EVENT.dateLabel}</p>
+                  <p className="receipt-sub">{[s.eventName, s.eventDate].filter(Boolean).join(' · ')}</p>
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <p className="receipt-sub">No. Dokumen</p>
@@ -74,17 +73,17 @@ export default async function ReceiptsPage() {
 
               <p className="receipt-note">
                 Dengan ini dinyatakan bahwa peserta sebagaimana tersebut di atas telah menyelesaikan rangkaian
-                kegiatan {EVENT.name} 2026 dan telah melakukan check-out yang diverifikasi oleh petugas
+                kegiatan {s.eventName} dan telah melakukan check-out yang diverifikasi oleh petugas
                 pada waktu yang tercantum.
               </p>
 
               <p className="receipt-stamp">
-                Dokumen ini diterbitkan secara elektronik oleh sistem registrasi {EVENT.name} 2026 dan sah
+                Dokumen ini diterbitkan secara elektronik oleh sistem registrasi {s.eventName} dan sah
                 tanpa tanda tangan.
               </p>
 
               <footer className="receipt-foot">
-                <span>Sistem Registrasi {EVENT.name} 2026</span>
+                <span>Sistem Registrasi {s.eventName}</span>
                 <span>Halaman {i + 1} dari {claims.length}</span>
               </footer>
             </div>

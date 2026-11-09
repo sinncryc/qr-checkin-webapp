@@ -3,8 +3,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { sql } from '@vercel/postgres';
 import { ADMIN_COOKIE, adminToken, isAdmin, verifyPassword } from '@/lib/auth';
-import { ensureSchema, getEventConfig } from '@/lib/db';
-import { EVENT } from '@/lib/event';
+import { ensureSchema, getSettings, Settings, updateConfig } from '@/lib/db';
 import { ensureVoucherSchema } from '@/lib/voucher';
 import { IconAlert, IconArrowLeft, IconCheck, IconFile, IconLock, IconTicket, IconUpload } from '../components/Icons';
 
@@ -31,17 +30,16 @@ async function logout() {
   redirect('/');
 }
 
-async function saveThreshold(formData: FormData) {
+async function saveSettings(formData: FormData) {
   'use server';
   if (!isAdmin()) redirect('/admin');
+  const text = (key: string, max: number) => String(formData.get(key) ?? '').trim().slice(0, max);
   const pct = Math.min(100, Math.max(1, Math.round(Number(formData.get('threshold')) || 70)));
-  await ensureSchema();
-  // Import creates the config row; this runs before the first import too, hence the fallback insert.
-  const { rowCount } = await sql`
-    UPDATE event_config SET open_gate_threshold_pct = ${pct}, updated_at = now()
-    WHERE id = (SELECT id FROM event_config ORDER BY id DESC LIMIT 1);
-  `;
-  if (!rowCount) await sql`INSERT INTO event_config (open_gate_threshold_pct) VALUES (${pct});`;
+  await updateConfig(
+    'event_name = $1, event_date = $2, gate_enabled = $3, open_gate_threshold_pct = $4, checkout_enabled = $5, extra_column = $6, extra_label = $7',
+    [text('event_name', 80) || null, text('event_date', 60) || null, formData.get('gate_enabled') === 'on', pct,
+      formData.get('checkout_enabled') === 'on', text('extra_column', 200), text('extra_label', 40) || null],
+  );
   redirect('/admin?saved=1');
 }
 
@@ -62,6 +60,7 @@ export default async function AdminPage({
 }) {
   const authed = isAdmin();
   const configured = Boolean(process.env.ADMIN_PASSWORD);
+  const settings = await getSettings();
 
   return (
     <main className="page">
@@ -71,7 +70,7 @@ export default async function AdminPage({
         </Link>
         <div className="topbar-text">
           <h1 className="topbar-title">Admin</h1>
-          <p className="topbar-sub">{EVENT.name}</p>
+          <p className="topbar-sub">{settings.eventName}</p>
         </div>
         {authed && (
           <span className="pill pill-success">
@@ -84,11 +83,11 @@ export default async function AdminPage({
         <LoginCard configured={configured} failed={searchParams.e === '1'} />
       ) : (
         <>
-          <p className="eyebrow">Konfigurasi event</p>
+          <p className="eyebrow">Konfigurasi acara</p>
+          <SettingsCard s={settings} saved={searchParams.saved === '1'} />
           <ImportCard />
-          <ThresholdCard saved={searchParams.saved === '1'} />
           <ExportCard />
-          <VoucherCard />
+          {settings.checkoutEnabled && <VoucherCard groupLabel={settings.groupLabel} />}
           <ResetCard state={searchParams.reset} />
           <div style={{ flex: 1 }} />
           <form action={logout}>
@@ -149,8 +148,8 @@ function ImportCard() {
     <section className="card">
       <p className="card-title">Setup data peserta</p>
       <p className="card-sub" style={{ marginBottom: 16 }}>
-        Upload hasil ekspor Microsoft List (.xlsx/.csv), cocokkan kolom, lalu import. Import
-        mengganti seluruh data peserta dan mereset status check-in yang sudah ada.
+        Upload file Excel/CSV peserta (minimal kolom kode unik dan nama), cocokkan kolom, lalu import.
+        Import ulang memperbarui data peserta; status check-in yang sudah ada tetap aman.
       </p>
       <Link href="/upload" className="btn btn-primary">
         <IconUpload size={20} /> Buka Setup Peserta
@@ -164,7 +163,7 @@ function ResetCard({ state }: { state?: string }) {
     <section className="card">
       <p className="card-title">Kosongkan data peserta</p>
       <p className="card-sub" style={{ marginBottom: 16 }}>
-        Menghapus <b>semua</b> peserta, status check-in, dan data check-out. Threshold & label Track tetap. Download Excel
+        Menghapus <b>semua</b> peserta, status check-in, dan data check-out. Pengaturan acara tetap. Download Excel
         dulu sebagai cadangan.
       </p>
       {state === '1' && (
@@ -190,45 +189,68 @@ function ResetCard({ state }: { state?: string }) {
   );
 }
 
-async function ThresholdCard({ saved }: { saved: boolean }) {
-  const config = await getEventConfig();
-  const current = config?.open_gate_threshold_pct ?? 70;
-  const label = config?.constraint_label || 'Track';
+// Columns that usually hold contact data; showing them on the scanner puts them on staff phones.
+const CONTACT = /mail|whats|^wa$|phone|telp|hp|ponsel/i;
 
+function SettingsCard({ s, saved }: { s: Settings; saved: boolean }) {
   return (
     <section className="card">
-      <p className="card-title">Threshold Open Gate</p>
+      <p className="card-title">Pengaturan acara</p>
       <p className="card-sub" style={{ marginBottom: 16 }}>
-        Dashboard merekomendasikan &quot;Sudah Bisa Open Gate&quot; saat semua {label} mencapai
-        persentase check-in ini.
+        Berlaku untuk acara yang sedang aktif. Tidak ikut terhapus saat import ulang atau Kosongkan data.
       </p>
 
       {saved && (
         <div className="alert alert-success" role="status" style={{ marginBottom: 12 }}>
-          <IconCheck size={18} /> <span>Threshold tersimpan.</span>
+          <IconCheck size={18} /> <span>Pengaturan tersimpan.</span>
         </div>
       )}
 
-      <form action={saveThreshold} className="field">
-        <label className="field-label" htmlFor="threshold">Persentase minimum</label>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <input
-            id="threshold"
-            name="threshold"
-            type="number"
-            className="input tnum"
-            min={1}
-            max={100}
-            step={1}
-            defaultValue={current}
-            required
-            style={{ flex: 1 }}
-          />
-          <button type="submit" className="btn btn-primary" style={{ width: 'auto', minHeight: 48 }}>
-            Simpan
-          </button>
+      <form action={saveSettings} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="field">
+          <label className="field-label" htmlFor="event_name">Nama acara</label>
+          <input id="event_name" name="event_name" className="input" maxLength={80} defaultValue={s.eventName} required />
         </div>
-        <span className="field-hint">1–100%. Default 70%.</span>
+        <div className="field">
+          <label className="field-label" htmlFor="event_date">Tanggal acara</label>
+          <input id="event_date" name="event_date" className="input" maxLength={60} defaultValue={s.eventDate} placeholder="mis. 7 Oktober 2026" />
+        </div>
+
+        <label className="check-row">
+          <input type="checkbox" name="gate_enabled" defaultChecked={s.gateEnabled} />
+          <span><b>Rekomendasi Open Gate</b><br />
+            <small>Dashboard memberi tanda &quot;Sudah Bisa Open Gate&quot; saat {s.grouped ? `semua ${s.groupLabel}` : 'kehadiran'} mencapai target.</small></span>
+        </label>
+        <div className="field" style={{ marginTop: -6, paddingLeft: 32 }}>
+          <label className="field-label" htmlFor="threshold">Target kehadiran (%)</label>
+          <input id="threshold" name="threshold" type="number" className="input tnum" min={1} max={100} step={1} defaultValue={s.thresholdPct} />
+        </div>
+
+        <label className="check-row">
+          <input type="checkbox" name="checkout_enabled" defaultChecked={s.checkoutEnabled} />
+          <span><b>Check-out</b><br /><small>Tampilkan menu Check-out dan Dashboard Check-out di beranda.</small></span>
+        </label>
+
+        <div className="field">
+          <label className="field-label" htmlFor="extra_column">Kolom ke-3 di hasil scan</label>
+          <span className="field-hint">Nama dan perusahaan selalu tampil. Pilih satu kolom tambahan dari Excel.</span>
+          <select id="extra_column" name="extra_column" className="select" defaultValue={s.extraColumn}>
+            <option value="">Tidak ada</option>
+            {s.columns.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+          {s.columns.length === 0 && <span className="field-hint">Daftar kolom muncul setelah data peserta di-import.</span>}
+        </div>
+        <div className="field">
+          <label className="field-label" htmlFor="extra_label">Nama tampilan kolom ke-3</label>
+          <input id="extra_label" name="extra_label" className="input" maxLength={40} defaultValue={s.extraColumn ? s.extraLabel : ''} placeholder="mis. Track, Meja, Sesi" />
+        </div>
+        {CONTACT.test(s.extraColumn) && (
+          <div className="alert alert-danger" role="alert">
+            <IconAlert size={18} /> <span>Kolom ini berisi data kontak dan akan terlihat di HP semua panitia scanner.</span>
+          </div>
+        )}
+
+        <button type="submit" className="btn btn-primary">Simpan pengaturan</button>
       </form>
     </section>
   );
@@ -269,7 +291,7 @@ async function ExportCard() {
   );
 }
 
-async function VoucherCard() {
+async function VoucherCard({ groupLabel }: { groupLabel: string }) {
   await ensureVoucherSchema();
   const { rows } = await sql<{ total: string; claimed: string }>`
     SELECT (SELECT count(*) FROM participants) AS total, (SELECT count(*) FROM voucher_claims) AS claimed;
@@ -281,7 +303,7 @@ async function VoucherCard() {
     <section className="card">
       <p className="card-title">Check-out peserta</p>
       <p className="card-sub" style={{ marginBottom: 16 }}>
-        Rekap Excel (sudah check-out, belum check-out, ringkasan per Track) dan bukti check-out PDF,
+        Rekap Excel (sudah check-out, belum check-out, ringkasan per {groupLabel}) dan bukti check-out PDF,
         satu halaman A4 per peserta.
       </p>
       <p style={{ fontSize: 14, marginBottom: 16 }}>

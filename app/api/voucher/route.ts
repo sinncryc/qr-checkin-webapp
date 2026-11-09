@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@vercel/postgres';
 import { withJsonErrors } from '@/lib/api';
-import { getEventConfig } from '@/lib/db';
+import { getSettings } from '@/lib/db';
 import { ensureVoucherSchema } from '@/lib/voucher';
 
 export const dynamic = 'force-dynamic';
@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 /** Check-out progress: totals for the tablet counter, per-track rows for the leader dashboard. */
 async function handleGET() {
   await ensureVoucherSchema();
-  const config = await getEventConfig();
+  const s = await getSettings();
 
   const { rows } = await sql<{ label: string | null; total: string; checked_in: string; checked_out: string }>`
     SELECT p.constraint_value AS label, count(*) AS total,
@@ -32,7 +32,9 @@ async function handleGET() {
     claimed: sum('checkedOut'),
     checkedIn: sum('checkedIn'),
     tracks,
-    constraintLabel: config?.constraint_label || 'Track',
+    constraintLabel: s.groupLabel,
+    grouped: s.grouped,
+    eventName: s.eventName,
     lastCheckOut: last[0]?.last ?? null,
   });
 }

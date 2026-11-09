@@ -3,13 +3,13 @@ import { NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 import { sql } from '@vercel/postgres';
 import { withJsonErrors } from '@/lib/api';
-import { ensureSchema, getEventConfig } from '@/lib/db';
+import { ensureSchema, getSettings } from '@/lib/db';
 
 async function handleGET() {
   await ensureSchema();
 
-  const config = await getEventConfig();
-  const thresholdPct = config?.open_gate_threshold_pct ?? 70;
+  const s = await getSettings();
+  const thresholdPct = s.thresholdPct;
 
   const { rows } = await sql<{ constraint_value: string | null; checked_in: string; total: string }>`
     SELECT
@@ -47,7 +47,10 @@ async function handleGET() {
     tracks,
     canOpenGate,
     thresholdPct,
-    constraintLabel: config?.constraint_label || 'Track',
+    constraintLabel: s.groupLabel,
+    grouped: s.grouped,
+    gateEnabled: s.gateEnabled,
+    eventName: s.eventName,
     totalCheckedIn,
     totalParticipants,
     lastCheckIn: last[0]?.last_checkin ?? null,

@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { EVENT } from '@/lib/event';
 import { IconArrowLeft, IconDoorOpen, IconLock } from '../components/Icons';
 
 type Track = { label: string; checkedIn: number; total: number; pct: number };
@@ -11,6 +10,9 @@ type Stats = {
   canOpenGate: boolean;
   thresholdPct: number;
   constraintLabel: string;
+  grouped: boolean;
+  gateEnabled: boolean;
+  eventName: string;
   totalCheckedIn: number;
   totalParticipants: number;
   lastCheckIn: string | null;
@@ -64,7 +66,7 @@ export default function DashboardPage() {
         <Link href="/" className="icon-btn" aria-label="Kembali ke beranda"><IconArrowLeft size={20} /></Link>
         <div className="topbar-text">
           <h1 className="topbar-title">Dashboard</h1>
-          <p className="topbar-sub">Event Leader · {EVENT.name}</p>
+          <p className="topbar-sub">Leader · {stats?.eventName ?? '…'}</p>
         </div>
         {offline ? (
           <span className="pill pill-danger"><span className="dot" /> Offline</span>
@@ -81,7 +83,7 @@ export default function DashboardPage() {
         </div>
       ) : (
         <>
-          <GateBanner stats={stats} />
+          {stats.gateEnabled && <GateBanner stats={stats} />}
 
           <section className="kpis" aria-label="Ringkasan">
             <div className="kpi">
@@ -101,7 +103,7 @@ export default function DashboardPage() {
             </div>
           </section>
 
-          <section className="card" aria-labelledby="track-heading">
+          {stats.grouped && (<section className="card" aria-labelledby="track-heading">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
               <h2 id="track-heading" className="card-title">Check-in per {stats.constraintLabel}</h2>
               <span className="card-sub">Target ≥{stats.thresholdPct}%</span>
@@ -112,7 +114,7 @@ export default function DashboardPage() {
               <span><i className="swatch" style={{ background: 'var(--bar-done)' }} /> Target tercapai</span>
               <span><i className="swatch" style={{ background: 'var(--text)', opacity: 0.5, width: 3 }} /> Batas {stats.thresholdPct}%</span>
             </div>
-          </section>
+          </section>)}
 
           <p className="card-sub tnum" style={{ textAlign: 'center', color: 'var(--on-blue-muted)' }}>
             {offline
@@ -137,11 +139,13 @@ function GateBanner({ stats }: { stats: Stats }) {
         <p className="gate-label">Rekomendasi</p>
         <p className="gate-title">{open ? 'Sudah Bisa Open Gate' : 'Belum Bisa Open Gate'}</p>
         <p className="gate-note">
-          {open
-            ? `Semua ${stats.constraintLabel} sudah ≥${stats.thresholdPct}% hadir`
-            : behind.length > 0
-              ? `Menunggu: ${behind.map((t) => `${t.label} (${t.pct}%)`).join(', ')}`
-              : 'Belum ada data peserta'}
+          {stats.tracks.length === 0
+            ? 'Belum ada data peserta'
+            : !stats.grouped
+              ? `Kehadiran ${stats.tracks[0].pct}% · target ≥${stats.thresholdPct}%`
+              : open
+                ? `Semua ${stats.constraintLabel} sudah ≥${stats.thresholdPct}% hadir`
+                : `Menunggu: ${behind.map((t) => `${t.label} (${t.pct}%)`).join(', ')}`}
         </p>
       </div>
     </section>

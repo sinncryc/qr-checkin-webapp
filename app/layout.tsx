@@ -3,12 +3,12 @@ import { Inter, Montserrat } from 'next/font/google';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
-// Geometric display face, closest match to the event key visual's wordmark.
+// Geometric display face for headings.
 const display = Montserrat({ subsets: ['latin'], weight: ['600', '700', '800'], variable: '--font-montserrat', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: 'ASTRA KM FEST · Check-in',
-  description: 'QR check-in untuk peserta ASTRA KM FEST 2026',
+  title: 'Check-in Acara · Astra',
+  description: 'QR check-in dan check-out peserta acara',
 };
 
 // Zoom stays enabled (accessibility); inputs use 16px text so iOS won't auto-zoom.

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@vercel/postgres';
 import { withJsonErrors } from '@/lib/api';
 import { isAdmin } from '@/lib/auth';
-import { ensureSchema, getEventConfig } from '@/lib/db';
+import { ensureSchema, updateConfig } from '@/lib/db';
 
 type ImportBody = {
   mapping: {
@@ -82,24 +82,12 @@ async function handlePOST(req: NextRequest) {
     [codes],
   );
 
-  // Carry the admin-set Open Gate threshold across re-imports instead of resetting it to 70.
-  const previous = await getEventConfig();
-
-  await sql`DELETE FROM event_config;`;
-  await sql`
-    INSERT INTO event_config (
-      constraint_label, qr_column_name, name_column_name, company_column_name,
-      constraint_column_name, open_gate_threshold_pct, columns
-    ) VALUES (
-      ${mapping.constraintLabel || 'Track'},
-      ${mapping.qrColumn},
-      ${mapping.nameColumn || null},
-      ${mapping.companyColumn || null},
-      ${mapping.constraintColumn || null},
-      ${previous?.open_gate_threshold_pct ?? 70},
-      ${JSON.stringify(Object.keys(rows[0]))}
-    );
-  `;
+  // Only the column mapping changes; event settings (name, Open Gate, check-out, ...) are kept.
+  await updateConfig(
+    'constraint_label = $1, qr_column_name = $2, name_column_name = $3, company_column_name = $4, constraint_column_name = $5, columns = $6',
+    [mapping.constraintLabel || 'Track', mapping.qrColumn, mapping.nameColumn || null, mapping.companyColumn || null,
+      mapping.constraintColumn || null, JSON.stringify(Object.keys(rows[0]))],
+  );
 
   return NextResponse.json({ imported: added + existing, added, existing, skipped, total: rows.length, missing });
 }

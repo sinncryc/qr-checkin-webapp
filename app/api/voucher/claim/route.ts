@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@vercel/postgres';
 import { withJsonErrors } from '@/lib/api';
-import type { Participant } from '@/lib/db';
+import { getSettings, scanView } from '@/lib/db';
 import { claimNo, ensureVoucherSchema } from '@/lib/voucher';
 
 export const dynamic = 'force-dynamic';
@@ -26,12 +26,13 @@ async function handlePOST(req: NextRequest) {
   if (!qrValue) return NextResponse.json({ status: 'error', message: 'qr_value is required' }, { status: 400 });
 
   // Only the fields the scanner shows; email/WhatsApp in raw_data stay server-side.
-  const { rows } = await sql<Participant>`
-    SELECT id, qr_value, name, company, constraint_value, checked_in_at
+  const { rows } = await sql<{ id: number; qr_value: string; name: string | null; company: string | null; raw_data: unknown; checked_in_at: string | null }>`
+    SELECT id, qr_value, name, company, raw_data, checked_in_at
     FROM participants WHERE qr_value = ${qrValue} LIMIT 1;
   `;
   if (!rows[0]) return NextResponse.json({ status: 'not_found' });
-  const { id, ...participant } = rows[0];
+  const { id, ...row } = rows[0];
+  const participant = scanView(row, await getSettings());
   if (!participant.checked_in_at) return NextResponse.json({ status: 'not_checked_in', participant });
 
   // UNIQUE(participant_id) makes this atomic: of two devices scanning at once, one inserts.

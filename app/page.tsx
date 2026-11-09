@@ -1,17 +1,17 @@
 import Link from 'next/link';
-import { EVENT } from '@/lib/event';
+import { getSettings } from '@/lib/db';
 import { IconCalendar, IconChart, IconChevronRight, IconLock, IconScan, IconTicket } from './components/Icons';
 
-export default function HomePage() {
+export const dynamic = 'force-dynamic';
+
+export default async function HomePage() {
+  const s = await getSettings();
   return (
     <main className="page">
       <section className="hero" aria-labelledby="event-title">
-        {/* Compass motif and logo come from the event key visual (public/brand/web). */}
-        <img className="hero-compass" src="/brand/web/compass.png" alt="" aria-hidden="true" />
         <img className="hero-logo" src="/brand/web/astra-logo-white.png" alt="Astra" />
-        <h1 id="event-title" className="hero-title">{EVENT.name}</h1>
-        <p className="hero-tagline">{EVENT.tagline}</p>
-        <p className="hero-meta"><IconCalendar size={16} /> {EVENT.dateLabel}</p>
+        <h1 id="event-title" className="hero-title">{s.eventName}</h1>
+        {s.eventDate && <p className="hero-meta"><IconCalendar size={16} /> {s.eventDate}</p>}
       </section>
 
       <p className="eyebrow">Pilih peran Anda</p>
@@ -35,6 +35,8 @@ export default function HomePage() {
           <IconChevronRight className="role-chevron" />
         </Link>
 
+        {s.checkoutEnabled && (
+          <>
         <Link href="/voucher" className="role-card">
           <span className="role-icon"><IconTicket size={28} /></span>
           <span className="role-body">
@@ -52,6 +54,8 @@ export default function HomePage() {
           </span>
           <IconChevronRight className="role-chevron" />
         </Link>
+          </>
+        )}
       </nav>
 
       <div style={{ flex: 1 }} />

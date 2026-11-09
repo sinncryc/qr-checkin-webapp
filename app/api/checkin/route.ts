@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@vercel/postgres';
 import { withJsonErrors } from '@/lib/api';
-import { ensureSchema, Participant } from '@/lib/db';
+import { ensureSchema, getSettings, scanView } from '@/lib/db';
 
 async function handlePOST(req: NextRequest) {
   await ensureSchema();
@@ -22,24 +22,24 @@ async function handlePOST(req: NextRequest) {
   }
 
   // Atomic, race-safe check-in: only one concurrent request can ever win this update.
-  const updateResult = await sql<Participant>`
+  const updateResult = await sql`
     UPDATE participants
     SET checked_in_at = now(), checked_in_device = ${device}, checked_in_staff = ${staff}
     WHERE qr_value = ${qrValue} AND checked_in_at IS NULL
-    RETURNING qr_value, name, company, constraint_value, checked_in_at, checked_in_device, checked_in_staff;
+    RETURNING qr_value, name, company, raw_data, checked_in_at, checked_in_device, checked_in_staff;
   `;
 
   if (updateResult.rows.length > 0) {
-    return NextResponse.json({ status: 'success', participant: updateResult.rows[0] });
+    return NextResponse.json({ status: 'success', participant: scanView(updateResult.rows[0], await getSettings()) });
   }
 
   // 0 rows updated - distinguish "already checked in" from "not found".
-  const existing = await sql<Participant>`
-    SELECT qr_value, name, company, constraint_value, checked_in_at, checked_in_device, checked_in_staff FROM participants WHERE qr_value = ${qrValue} LIMIT 1;
+  const existing = await sql`
+    SELECT qr_value, name, company, raw_data, checked_in_at, checked_in_device, checked_in_staff FROM participants WHERE qr_value = ${qrValue} LIMIT 1;
   `;
 
   if (existing.rows.length > 0) {
-    return NextResponse.json({ status: 'duplicate', participant: existing.rows[0] });
+    return NextResponse.json({ status: 'duplicate', participant: scanView(existing.rows[0], await getSettings()) });
   }
 
   return NextResponse.json({ status: 'not_found' });
