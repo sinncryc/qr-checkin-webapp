@@ -1,0 +1,6 @@
+# Local-only files in public/ that must never be deployed (attendee data, scratch PDFs)
+public/*.xlsx
+public/*.pdf
+public/*.zip
+public/ilovepdf_extracted-pages/
+public/brand/ASSET BULET SUPERGRAFIS .png
