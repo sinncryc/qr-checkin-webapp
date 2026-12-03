@@ -249,14 +249,17 @@ export default function UploadPage() {
             <MapSelect id="company" label="Company / Business Unit" value={mapping.companyColumn}
               auto={autoFilled.has('companyColumn')} headers={headers}
               onChange={(v) => setMapping({ ...mapping, companyColumn: v })} />
-            <MapSelect id="track" label="Kolom pengelompokan (Track)" hint="Dipakai untuk bar chart & syarat Open Gate"
+            <MapSelect id="track" label="Kolom pengelompokan (opsional)"
+              hint="Misalnya Track / Sesi / Kelas. Kosongkan bila tidak ada: dashboard menampilkan total saja."
               value={mapping.constraintColumn} auto={autoFilled.has('constraintColumn')} headers={headers}
               onChange={(v) => setMapping({ ...mapping, constraintColumn: v })} />
 
-            <div className="field">
-              <label className="field-label" htmlFor="label">Nama kelompok di Dashboard</label>
-              <input id="label" className="input" value={constraintLabel} onChange={(e) => setConstraintLabel(e.target.value)} />
-            </div>
+            {mapping.constraintColumn && (
+              <div className="field">
+                <label className="field-label" htmlFor="label">Nama kelompok di Dashboard</label>
+                <input id="label" className="input" value={constraintLabel} onChange={(e) => setConstraintLabel(e.target.value)} />
+              </div>
+            )}
 
             {statusColumn && statusValues.length > 0 && (
               <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>

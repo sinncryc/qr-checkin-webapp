@@ -4,16 +4,29 @@ import { withJsonErrors } from '@/lib/api';
 import { isAdmin } from '@/lib/auth';
 import { ensureSchema, updateConfig } from '@/lib/db';
 
+// Safety margin for very large files; a normal import takes one or two seconds.
+export const maxDuration = 60;
+
 type ImportBody = {
   mapping: {
     qrColumn: string;
     nameColumn: string;
     companyColumn: string;
-    constraintColumn: string;
+    constraintColumn: string; // optional: '' = no group column
     constraintLabel: string;
   };
   rows: Record<string, any>[];
 };
+
+type Prepared = {
+  qr_value: string;
+  name: string | null;
+  company: string | null;
+  constraint_value: string | null;
+  raw_data: Record<string, any>;
+};
+
+const text = (v: unknown) => (v === undefined || v === null || String(v).trim() === '' ? null : String(v).trim());
 
 async function handlePOST(req: NextRequest) {
   // Admin only, sama seperti halaman /upload-nya.
@@ -36,45 +49,47 @@ async function handlePOST(req: NextRequest) {
     );
   }
 
-  let added = 0;
-  let existing = 0;
+  // Prepare every row in memory. A code that appears twice keeps its LAST row,
+  // the same result as upserting the rows one by one.
+  const byCode = new Map<string, Prepared>();
   let skipped = 0;
-  const codes: string[] = []; // qr_value list from this import
-
   for (const row of rows) {
-    const qrValue = row[mapping.qrColumn];
-    if (qrValue === undefined || qrValue === null || String(qrValue).trim() === '') {
-      skipped++;
-      continue;
-    }
-    const code = String(qrValue).trim().toUpperCase();
-    const name = mapping.nameColumn ? row[mapping.nameColumn] ?? null : null;
-    const company = mapping.companyColumn ? row[mapping.companyColumn] ?? null : null;
-    const constraintValue = mapping.constraintColumn ? row[mapping.constraintColumn] ?? null : null;
-
-    try {
-      // ON CONFLICT never touches checked_in_at/checked_in_device, so re-importing
-      // (e.g. corrected data) keeps existing check-ins for codes that still exist.
-      const { rows: r } = await sql<{ inserted: boolean }>`
-        INSERT INTO participants (qr_value, name, company, constraint_value, raw_data)
-        VALUES (${code}, ${name}, ${company}, ${constraintValue}, ${JSON.stringify(row)})
-        ON CONFLICT (qr_value) DO UPDATE SET
-          name = EXCLUDED.name,
-          company = EXCLUDED.company,
-          constraint_value = EXCLUDED.constraint_value,
-          raw_data = EXCLUDED.raw_data
-        RETURNING (xmax = 0) AS inserted;
-      `;
-      codes.push(code);
-      if (r[0]?.inserted) added++; else existing++;
-    } catch (err) {
-      skipped++;
-    }
+    const code = text(row[mapping.qrColumn])?.toUpperCase();
+    if (!code) { skipped++; continue; }
+    byCode.set(code, {
+      qr_value: code,
+      name: mapping.nameColumn ? text(row[mapping.nameColumn]) : null,
+      company: mapping.companyColumn ? text(row[mapping.companyColumn]) : null,
+      constraint_value: mapping.constraintColumn ? text(row[mapping.constraintColumn]) : null,
+      raw_data: row,
+    });
   }
+  const duplicates = rows.length - skipped - byCode.size;
+  const codes = Array.from(byCode.keys());
+
+  let added = 0;
+  if (codes.length) {
+    // One statement for the whole file instead of one round trip per row (583 rows used to time out).
+    // ON CONFLICT never touches checked_in_* columns, so re-importing keeps existing check-ins.
+    const { rows: result } = await sql.query<{ inserted: boolean }>(
+      `INSERT INTO participants (qr_value, name, company, constraint_value, raw_data)
+       SELECT qr_value, name, company, constraint_value, raw_data
+       FROM jsonb_to_recordset($1::jsonb)
+         AS x(qr_value text, name text, company text, constraint_value text, raw_data jsonb)
+       ON CONFLICT (qr_value) DO UPDATE SET
+         name = EXCLUDED.name,
+         company = EXCLUDED.company,
+         constraint_value = EXCLUDED.constraint_value,
+         raw_data = EXCLUDED.raw_data
+       RETURNING (xmax = 0) AS inserted;`,
+      [JSON.stringify(Array.from(byCode.values()))],
+    );
+    added = result.filter((r) => r.inserted).length;
+  }
+  const existing = codes.length - added + duplicates;
 
   // Old participants absent from this file are KEPT; the admin decides on the Setup page
   // whether to delete them (POST /api/admin/prune).
-  // sql.query, not the sql`` tag: the tag's types reject array params.
   const { rows: missing } = await sql.query(
     `SELECT qr_value, name, constraint_value, checked_in_at FROM participants
      WHERE qr_value <> ALL($1::text[])
@@ -89,7 +104,7 @@ async function handlePOST(req: NextRequest) {
       mapping.constraintColumn || null, JSON.stringify(Object.keys(rows[0]))],
   );
 
-  return NextResponse.json({ imported: added + existing, added, existing, skipped, total: rows.length, missing });
+  return NextResponse.json({ imported: codes.length, added, existing, skipped, total: rows.length, missing });
 }
 
 export const POST = withJsonErrors(handlePOST);
