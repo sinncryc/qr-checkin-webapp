@@ -53,10 +53,21 @@ async function resetParticipants(formData: FormData) {
   redirect('/admin?reset=1');
 }
 
+/** Keeps every participant; only clears who checked in / out (e.g. after a rehearsal). */
+async function resetStatus(formData: FormData) {
+  'use server';
+  if (!isAdmin()) redirect('/admin');
+  if (String(formData.get('confirm') ?? '').trim().toUpperCase() !== 'RESET') redirect('/admin?status=bad');
+  await ensureVoucherSchema();
+  await sql`TRUNCATE TABLE voucher_claims;`;
+  await sql`UPDATE participants SET checked_in_at = NULL, checked_in_device = NULL, checked_in_staff = NULL;`;
+  redirect('/admin?status=1');
+}
+
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: { e?: string; saved?: string; reset?: string };
+  searchParams: { e?: string; saved?: string; reset?: string; status?: string };
 }) {
   const authed = isAdmin();
   const configured = Boolean(process.env.ADMIN_PASSWORD);
@@ -88,6 +99,7 @@ export default async function AdminPage({
           <ImportCard />
           <ExportCard />
           {settings.checkoutEnabled && <VoucherCard groupLabel={settings.groupLabel} />}
+          <StatusResetCard state={searchParams.status} />
           <ResetCard state={searchParams.reset} />
           <div style={{ flex: 1 }} />
           <form action={logout}>
@@ -154,6 +166,37 @@ function ImportCard() {
       <Link href="/upload" className="btn btn-primary">
         <IconUpload size={20} /> Buka Setup Peserta
       </Link>
+    </section>
+  );
+}
+
+function StatusResetCard({ state }: { state?: string }) {
+  return (
+    <section className="card">
+      <p className="card-title">Reset status check-in & check-out</p>
+      <p className="card-sub" style={{ marginBottom: 16 }}>
+        Data peserta <b>tetap ada</b>. Semua peserta kembali tercatat <b>belum check-in</b> dan <b>belum check-out</b>,
+        misalnya setelah gladi bersih. Download Excel dulu bila hasil sebelumnya masih diperlukan.
+      </p>
+      {state === '1' && (
+        <div className="alert alert-success" role="status" style={{ marginBottom: 12 }}>
+          <IconCheck size={18} /> <span>Status check-in dan check-out sudah direset. Data peserta tetap.</span>
+        </div>
+      )}
+      {state === 'bad' && (
+        <div className="alert alert-danger" role="alert" style={{ marginBottom: 12 }}>
+          <IconAlert size={18} /> <span>Ketik RESET untuk konfirmasi.</span>
+        </div>
+      )}
+      <form action={resetStatus} className="field">
+        <label className="field-label" htmlFor="confirm-status">Ketik RESET untuk konfirmasi</label>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <input id="confirm-status" name="confirm" className="input" autoComplete="off" required style={{ flex: 1 }} />
+          <button type="submit" className="btn btn-danger" style={{ width: 'auto', minHeight: 48 }}>
+            Reset
+          </button>
+        </div>
+      </form>
     </section>
   );
 }

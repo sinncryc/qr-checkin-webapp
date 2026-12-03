@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { IconArrowLeft } from '../../components/Icons';
+import { Donut } from '../../components/Donut';
 
 type Track = { label: string; total: number; checkedIn: number; checkedOut: number };
 type Stats = {
@@ -95,6 +96,16 @@ export default function CheckoutDashboardPage() {
               <p className="kpi-value tnum">{stats.total}</p>
             </div>
           </section>
+
+          {!stats.grouped && (
+            // Check-out requires check-in, so progress is measured against attendees, not registrants.
+            <Donut
+              title="Check-out peserta"
+              part={stats.claimed}
+              total={stats.checkedIn}
+              caption={`${stats.claimed} dari ${stats.checkedIn} yang hadir`}
+            />
+          )}
 
           {stats.grouped && (<section className="card" aria-labelledby="track-heading">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
